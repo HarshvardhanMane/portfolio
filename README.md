@@ -7,14 +7,25 @@ app_file: index.html
 pinned: true
 ---
 
-# Portfolio with an on-device AI agent
+# Portfolio
 
-A personal site with an agent that answers questions about my resume. It has no server, API key or running cost.
+A 3D camera comes apart as you scroll. Each part is a project. There is no server, build step, API key, cookie or tracker.
+
+| Feature | How it works |
+| --- | --- |
+| 3D camera | Drawn in code with Three.js, no model files. It rests when off screen |
+| Hand control | MediaPipe tracks one hand from the webcam. Files are served from this site |
+| AI agent | Answers questions and moves the page (below) |
+| Job ad check | Finds known skills in an ad by keyword, and names the ones the resume lacks |
+| English and German | Page, agent and job ad check |
+| Resume PDF | The print styles turn the page into a two-page resume |
+
+Dark colors, a pause button and the system's reduced-motion setting are supported.
 
 ## How the agent works
 
 1. **Search:** BM25 keyword scores are blended with MiniLM sentence embeddings over 25 short facts.
-2. **Act:** LFM2.5-350M can call `open_project`, `show_skills` or `show_contact`. Unknown tools and values are dropped.
+2. **Act:** LFM2.5-350M can call `open_project`, `show_skills`, `show_contact`, `set_theme` or `take_apart`. Unknown tools and values are dropped.
 3. **Write:** the same model answers from the facts that were found. If nothing is close enough, it isn't asked.
 4. **Check:** an answer is shown only if its numbers, names and most of its words come from its sources, and it gives no yes/no verdict. Otherwise the facts are quoted.
 
@@ -23,6 +34,8 @@ Small models tend to agree with the question. In testing, this one said I had wo
 Before the models are loaded, the agent quotes the best keyword matches. The writing model needs WebGPU. Without it, only the 23 MB search model is downloaded, and the agent quotes the facts it finds.
 
 These checks reduce wrong answers but can't catch all of them, so every answer links to its sources.
+
+In German, answers are always quoted, because the writing model was only tested in English.
 
 ## Run it
 
@@ -36,10 +49,12 @@ Open http://localhost:8000. Run the tests with `npm test` (Node 22, nothing to i
 
 | File | Contents |
 | --- | --- |
-| `knowledge.js` | All resume content, for both the page and the agent |
-| `agent.js` | Search, tool calls and answer checks |
-| `worker.js` | Loads and runs the models |
-| `app.js` | Page and conversation |
+| `knowledge.js`, `german.js` | All resume content. Change both when something changes |
+| `text.js` | Buttons and messages |
+| `device.js`, `hands.js` | 3D camera and hand control |
+| `agent.js`, `worker.js` | Agent logic, and the models it runs |
+| `fit.js` | Job ad check |
+| `app.js` | Page |
 
 ## Publish
 
@@ -48,4 +63,4 @@ Open http://localhost:8000. Run the tests with `npm test` (Node 22, nothing to i
 
 ## Credits
 
-[Transformers.js](https://github.com/huggingface/transformers.js), [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2), [LFM2.5-350M](https://huggingface.co/onnx-community/LFM2.5-350M-ONNX) (LFM 1.0 license), and the Familjen Grotesk and Instrument Sans fonts (SIL Open Font License).
+[Three.js](https://threejs.org) (MIT), [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0), [Transformers.js](https://github.com/huggingface/transformers.js), [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2), [LFM2.5-350M](https://huggingface.co/onnx-community/LFM2.5-350M-ONNX) (LFM 1.0 license) and the Archivo font (SIL Open Font License).

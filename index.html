@@ -3,55 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Harshvardhan Mane</title>
-<meta name="description" content="Portfolio of Harshvardhan Mane, an Internet of Things master’s student who builds machine learning and computer vision projects. Includes an AI agent that runs in your browser.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%231d3fd1'/><circle cx='13' cy='14' r='9' fill='%236f8cff'/><circle cx='21' cy='20' r='5' fill='%23ff8f3f'/></svg>">
+<meta name="description" content="Harshvardhan Mane builds computer vision and machine learning for connected devices. Take a 3D camera apart to see the projects, or ask the AI that runs in your browser.">
+<meta property="og:title" content="Harshvardhan Mane">
+<meta property="og:description" content="Computer vision and machine learning for connected devices. Take the camera apart to see the projects.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://harshvardhanmane.github.io/portfolio/assets/preview.jpg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ffcf14'/><circle cx='16' cy='16' r='10' fill='%2315171c'/><circle cx='16' cy='16' r='5' fill='%231f3fd6'/><circle cx='26' cy='6' r='2.5' fill='%23e5251b'/></svg>">
+<link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<script src="theme.js"></script>
 </head>
 <body>
-<a class="skip" href="#projects">Skip to projects</a>
+<a class="skip" href="#experience" data-i="skip">Skip the projects</a>
 <header>
-  <a class="home" href="#top">Harshvardhan Mane</a>
-  <nav aria-label="Sections"><a href="#projects">Projects</a><a href="#experience">Experience</a><a href="#skills">Skills</a><a href="#contact">Contact</a></nav>
+  <a class="home" href="#top" aria-label="Harshvardhan Mane">HM</a>
+  <nav id="nav"><a href="#coach" data-i="work">Projects</a><a href="#experience" data-i="experience">Experience</a><a href="#fit" data-i="skills">Skills</a><a href="#education" data-i="education">Education</a><a href="#contact" data-i="contact">Contact</a></nav>
+  <div class="tools">
+    <button id="lang" lang="de" aria-label="Auf Deutsch umschalten">DE</button>
+    <button id="theme" aria-label="Switch to dark colors"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    <button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="2.6"/></svg></button>
+  </div>
 </header>
 <main>
-<section class="hero" id="top">
-  <div class="intro">
-    <h1>Harshvardhan Mane builds machine learning for the physical world</h1>
-    <p>Master’s student in Internet of Things in Zwickau, Germany, with internships in machine learning and computer vision. Looking for an internship.</p>
-  </div>
-  <div class="map"><svg id="map" viewBox="0 0 640 640" role="group" aria-label="Map of the resume by topic. Choose a topic to ask about it."></svg></div>
-  <div class="agent">
-    <h2>Ask about my work</h2>
-    <div id="log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
-    <div id="ideas"></div>
-    <form id="ask">
-      <label class="sr" for="question">Your question</label>
-      <input id="question" autocomplete="off" maxlength="300" placeholder="Ask about projects, skills or studies">
-      <button>Ask</button>
-    </form>
-    <div id="model">
-      <p id="status">Answers are quoted from the resume. Load the AI model for written answers. It’s up to 320 MB, and your questions stay on your device.</p>
-      <button id="load" type="button">Load AI model</button>
+<div id="stage">
+  <h1 id="name" aria-label="Harshvardhan Mane"><span aria-hidden="true">Harshvardhan</span><span aria-hidden="true">Mane</span></h1>
+  <div id="track"><div id="view"><canvas id="device" aria-hidden="true"></canvas><div id="tag" aria-hidden="true"></div>
+    <nav id="parts" data-label="partsLabel" aria-label="Parts of the camera"></nav></div></div>
+  <section class="step hero" id="top"><div>
+    <p class="lead" data-i="lead">I build software that helps devices understand what they see.</p>
+    <p data-i="intro">I’m studying for a master’s in Internet of Things in Zwickau, Germany, after two internships in machine learning and computer vision. I’m looking for an internship.</p>
+    <p class="actions"><button class="main ask-open" data-i="askMe">Ask my AI</button><button class="print" data-i="resume">Save resume as PDF</button></p>
+    <p class="hint" data-i="hint">Scroll to take the camera apart. Each part is a project.</p>
+  </div></section>
+  <div id="projects"></div>
+  <section class="step" id="play"><div>
+    <h2 data-i="playTitle">Now you take it apart</h2>
+    <p data-i="playText">Drag the camera to turn it. Pull the slider to open it, or let the page watch your hand: open it to spread the parts, make a fist to close them.</p>
+    <label for="apart" data-i="apart">Open the camera</label>
+    <input type="range" id="apart" min="0" max="100" value="55">
+    <button class="main" id="hand" data-i="handOn">Use my hand</button>
+    <p class="hint" id="hand-status" role="status" data-i="handNote">Needs your webcam and a 17 MB download. The video stays on your device.</p>
+    <div id="mirror" hidden><video id="video" muted playsinline></video><canvas id="bones" width="240" height="180"></canvas></div>
+  </div></section>
+</div>
+
+<section class="band" id="experience"><h2 data-i="expTitle">Two internships, one in vision and one in machine learning</h2><div id="job-list"></div></section>
+
+<section class="band flip" id="fit">
+  <div class="cols">
+    <div>
+      <h2 data-i="fitTitle">Hold your job ad against my resume</h2>
+      <p data-i="fitText">Paste an ad and see which of its skills I have, where I used them, and what’s missing. It’s compared in your browser and never sent anywhere.</p>
+      <form id="fit-form">
+        <label for="ad" data-i="adLabel">Job ad</label>
+        <textarea id="ad" rows="7" maxlength="12000"></textarea>
+        <p class="actions"><button class="main" data-i="compare">Compare</button><button type="button" id="example" data-i="example">Try an example</button></p>
+      </form>
+      <div id="result" role="status"></div>
     </div>
+    <div id="skill-list"></div>
   </div>
 </section>
 
-<section class="band" id="projects"><h2>Projects</h2><div id="project-list"></div></section>
-<section class="band tint" id="experience"><h2>Experience</h2><div id="job-list"></div></section>
-<section class="band" id="skills"><h2>Skills</h2><div id="skill-list"></div></section>
-<section class="band tint" id="education">
-  <h2>Education</h2>
-  <div class="study"><div id="education-list"></div>
-  <aside><div id="certificates"><h3>Courses</h3><dl></dl></div><div id="languages"><h3>Languages</h3><dl></dl></div></aside></div>
+<section class="band" id="education">
+  <h2 data-i="education">Education</h2>
+  <div id="education-list"></div>
+  <div class="cols small"><div id="certificates"><h3 data-i="courses">Courses</h3><dl></dl></div><div id="languages"><h3 data-i="languages">Languages</h3><dl></dl></div></div>
 </section>
-<section class="band contact" id="contact">
-  <div><h2>Have an internship in mind?</h2>
-  <p>I’m interested in machine learning, computer vision, data and IoT.</p>
-  <p class="links"><a class="button" id="linkedin">Message me on LinkedIn</a><a id="huggingface">Hugging Face</a></p></div>
+
+<section class="band ground" id="contact">
+  <h2 data-i="contactTitle">Got a device that needs eyes?</h2>
+  <p class="lead" data-i="contactText">I’m interested in internships in machine learning, computer vision, data and IoT.</p>
+  <p class="actions"><a class="main" id="linkedin" data-i="message">Message me on LinkedIn</a><button id="copy" data-i="copy">Copy LinkedIn link</button></p>
+  <p class="links"><a id="linkedin-paper" class="paper">LinkedIn</a><a id="github">GitHub</a><a id="huggingface">Hugging Face</a><span><span data-i="time">Zwickau, Germany, local time</span> <time id="clock"></time></span></p>
 </section>
 </main>
-<footer>© 2026 Harshvardhan Mane</footer>
+<footer><span>© 2026 Harshvardhan Mane</span><span data-i="privacy">No cookies or trackers. The camera, the job ad and your questions stay on your device.</span><button id="motion" aria-pressed="false" data-i="pause">Pause motion</button></footer>
+
+<button id="dock" class="ask-open"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#15171c"/><circle cx="12" cy="12" r="5" fill="#8fa5ff"/><circle cx="13.6" cy="10.4" r="1.6" fill="#fff"/></svg><span data-i="askMe">Ask my AI</span></button>
+<aside id="agent-panel" role="dialog" aria-labelledby="agent-title" hidden>
+  <div class="agent-head"><h2 id="agent-title" data-i="askTitle">Ask about my work</h2><button id="agent-close" data-label="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.6"/></svg></button></div>
+  <div id="log" role="log" aria-live="polite" tabindex="0" data-label="conversation" aria-label="Conversation"></div>
+  <div id="ideas"></div>
+  <form id="ask"><label class="sr" for="question" data-i="question">Your question</label><input id="question" autocomplete="off" maxlength="300"><button class="main" data-i="ask">Ask</button></form>
+  <div id="model"><p id="status" role="status"></p><button id="load" type="button" data-i="load">Load AI model</button></div>
+</aside>
+<div id="toast" role="status"></div>
+<noscript><p class="band">This page needs JavaScript. My profile is also on <a href="https://huggingface.co/HrshvrdhnM2323">Hugging Face</a> and <a href="https://github.com/HarshvardhanMane">GitHub</a>.</p></noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 // The agent's logic, free of page and model code so that it can be tested in Node.
 import { facts, projects, skills } from './knowledge.js';
+import { factsDe, toEnglish } from './german.js';
+import { absentTerms } from './fit.js';
 
 const STOP = new Set(('a an and any are as at be been by can could did do does for from give has have he her him his how i in is it its me my of on or she show so ' +
   'some tell than that the their them there they this to us was what when where which who why will with would you your about harshvardhan harshvardhans mane ' +
@@ -45,6 +47,8 @@ const string = (description, values) => ({ type: 'object', properties: { value: 
 export const tools = [
   { name: 'open_project', description: 'Scroll to one project when the user asks to see or open it.', parameters: string('Project id', projects.map(p => p.id)) },
   { name: 'show_skills', description: 'Highlight one group of skills when the user asks to see skills.', parameters: string('Skill group', Object.keys(skills)) },
+  { name: 'set_theme', description: 'Switch the page to dark or light colors when the user asks for it.', parameters: string('Theme', ['dark', 'light']) },
+  { name: 'take_apart', description: 'Take the 3D device apart when the user asks to see inside it.', parameters: { type: 'object', properties: {} } },
   { name: 'show_contact', description: 'Scroll to the contact section when the user wants to get in touch.', parameters: { type: 'object', properties: {} } },
 ];
 
@@ -63,6 +67,9 @@ export function parseToolCall(output) {
 // Clear commands don't need a model. This also covers visitors who never load one.
 export function ruleToolCall(question) {
   const q = question.toLowerCase();
+  const theme = q.match(/\b(dark|light)\b.*\b(mode|theme|colou?rs?)\b/);
+  if (theme) return { name: 'set_theme', value: theme[1] };
+  if (/\b(take|pull) (it|(the|this) (device|camera)) apart\b|\b(disassemble|explode)\b/.test(q)) return { name: 'take_apart' };
   if (/\b(contact|e-?mail|hire|reach|get in touch|linkedin)\b/.test(q)) return { name: 'show_contact' };
   if (!/\b(show|open|see|go to|view|take me)\b/.test(q)) return null;
   const project = [['coach', /coach|fitness|exercise|workout/], ['mri', /mri|tumou?r|alzheimer|brain/], ['movies', /movie|recommend/], ['leave', /leave/], ['agent', /agent|chatbot|assistant/]].find(([, r]) => r.test(q));
@@ -71,9 +78,10 @@ export function ruleToolCall(question) {
   return group && /skill|tools/.test(q) ? { name: 'show_skills', value: group[0] } : null;
 }
 
+export const NO_ANSWER_DE = 'Das steht nicht im Lebenslauf. Frag gern nach Projekten, Praktika, Skills oder Studium, oder schreib Harshvardhan auf LinkedIn.';
 export const NO_ANSWER = 'The resume doesn’t cover that. Try asking about projects, internships, skills or studies, or message Harshvardhan on LinkedIn.';
 
-export const quote = hits => hits.slice(0, 2).map(h => h.fact.text).join(' ');
+export const quote = (hits, lang) => hits.slice(0, 2).map(h => (lang === 'de' && factsDe[h.fact.id]) || h.fact.text).join(' ');
 
 export const answerMessages = (question, hits) => [
   { role: 'system', content: 'You answer recruiters’ questions about Harshvardhan Mane. Use only the facts given. Answer in one to three short sentences. Refer to Harshvardhan by name, never as "he" or "she". If the facts do not answer the question, say so.' },
@@ -96,8 +104,9 @@ export function findMissing(question) {
   const about = question.match(/\b(?:experienced? (?:with|in|at)|work(?:ed|s|ing)? (?:with|at|for|in|on)|knows?|used?|speaks?|familiar with|skill(?:s|ed)? (?:in|with))\s+([^?.!,]+)/i);
   return about && unknown(about[1]) ? about[1].trim() : null;
 }
-export const missingAnswer = (term, hits) => {
+export const missingAnswer = (term, hits, lang) => {
   const near = hits.find(h => h.key > 0);
+  if (lang === 'de') return `„${term}“ steht nicht im Lebenslauf.${near ? ` Am ehesten passt: ${quote([near], 'de')}` : ''}`;
   return `I couldn’t find “${term}” in the resume.${near ? ` The closest match: ${near.fact.text}` : ''}`;
 };
 
@@ -114,4 +123,11 @@ export function isGrounded(answer, hits) {
   if (!names.every(n => words(n).every(w => known.has(w)))) return false;
   const used = words(text);
   return used.filter(w => known.has(w)).length >= used.length * 0.7;
+}
+
+// German questions are turned into English keywords, then searched the same way.
+// German capitalizes every noun, so only a fixed list of terms can be reported as missing.
+export function askInGerman(question) {
+  const english = toEnglish(question);
+  return { english, call: ruleToolCall(english), missing: absentTerms(question)[0] ?? null };
 }

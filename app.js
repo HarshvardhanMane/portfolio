@@ -1,164 +1,279 @@
-import { profile, topics, projects, jobs, skills, education, certificates, languages, facts } from './knowledge.js';
-import { search, tools, parseToolCall, ruleToolCall, quote, answerMessages, toolMessages, isGrounded, findMissing, missingAnswer, NO_ANSWER } from './agent.js';
+import { profile, projects, jobs, skills, education, certificates, languages, facts } from './knowledge.js';
+import { projectsDe, jobsDe, skillsDe, educationDe, certificatesDe, languagesDe, factTitlesDe } from './german.js';
+import { search, tools, parseToolCall, ruleToolCall, quote, answerMessages, toolMessages, isGrounded, findMissing, missingAnswer, askInGerman, NO_ANSWER, NO_ANSWER_DE } from './agent.js';
+import { compare, exampleAd } from './fit.js';
+import { text } from './text.js';
 
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), root = document.documentElement;
 const slug = s => 'skill-' + s.toLowerCase().replace(/\W+/g, '-');
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let lang = store('lang') || (navigator.language?.startsWith('de') ? 'de' : 'en'), moving = !reduced && store('motion') !== 'off';
+const t = () => text[lang];
+const english = new Map([...document.querySelectorAll('[data-i]')].map(e => [e, e.textContent]));
+const englishLabels = new Map([...document.querySelectorAll('[data-label]')].map(e => [e, e.getAttribute('aria-label')]));
 
 // ---------- Page content ----------
-const steps = [
-  ['Search', 'Your question is matched against short facts from the resume, by keyword and by meaning.'],
-  ['Act', 'A small language model can call one of three tools to move around the page. Invalid calls are ignored.'],
-  ['Write', 'The model answers using only the facts that were found.'],
-  ['Check', 'An answer that strays from those facts is replaced by the resume’s own words.'],
-];
-$('project-list').innerHTML = projects.map(p => `<article id="${p.id}"><h3>${p.title}</h3><p class="when">${p.when}</p><p>${p.text}</p><p class="tags">${p.tags.join(', ')}</p>
-  ${p.link ? `<a href="${p.link}">${p.linkText}</a>` : ''}${p.id === 'agent' ? `<ol>${steps.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ol>` : ''}</article>`).join('');
-$('job-list').innerHTML = jobs.map(j => `<article id="${j.id}"><h3>${j.role}</h3><p>${j.org}</p><p class="when">${j.when}</p><ul>${j.points.map(p => `<li>${p}</li>`).join('')}</ul></article>`).join('');
-$('skill-list').innerHTML = Object.entries(skills).map(([g, s]) => `<div id="${slug(g)}"><h3>${g}</h3><p>${s.join(', ')}</p></div>`).join('');
-$('education-list').innerHTML = education.map(e => `<article id="${e.id}"><h3>${e.title}</h3><p>${e.org}</p><p class="when">${e.when}</p><p>${e.text}</p></article>`).join('');
-const rows = list => list.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-$('certificates').querySelector('dl').innerHTML = rows(certificates);
-$('languages').querySelector('dl').innerHTML = rows(languages);
-$('linkedin').href = profile.linkedin; $('huggingface').href = profile.huggingface;
-
-// ---------- Map: one circle per topic, one dot per fact ----------
-const place = {};
-$('map').innerHTML = Object.entries(topics).map(([key, t]) => {
-  const mine = facts.filter(f => f.topic === key);
-  const dots = mine.map((f, i) => {
-    const a = (i / mine.length) * Math.PI * 2 - Math.PI / 2 + 0.3;
-    place[f.id] = [t.x + Math.cos(a) * t.r * 0.7, t.y + Math.sin(a) * t.r * 0.7];
-    return `<circle class="dot" id="dot-${f.id}" cx="${place[f.id][0]}" cy="${place[f.id][1]}" r="9"><title>${f.title}</title></circle>`;
-  }).join('');
-  const [first, ...rest] = t.label.split(' ');
-  return `<g class="topic" data-ask="${t.ask}" role="button" tabindex="0" aria-label="Ask about ${t.label}">
-    <circle cx="${t.x}" cy="${t.y + 13}" r="${t.r}" fill="#132c9b"/><circle class="disc" cx="${t.x}" cy="${t.y}" r="${t.r}" fill="#3f60ea"/>
-    <text x="${t.x}" y="${t.y - 2}">${first}<tspan x="${t.x}" dy="24">${rest.join(' ')}</tspan></text>${dots}</g>`;
-}).join('') + '<g id="lit" pointer-events="none"></g>';
-
-function light(hits) {
-  document.querySelectorAll('.dot.on').forEach(d => d.classList.remove('on'));
-  if (!hits.length) { $('lit').innerHTML = ''; return; }
-  const points = hits.map(h => place[h.fact.id]);
-  hits.forEach(h => $(`dot-${h.fact.id}`).classList.add('on'));
-  // The label sits on the top rim of the best fact's circle, clear of topic names.
-  const t = topics[hits[0].fact.topic], y = Math.max(t.y - t.r, 20);
-  $('lit').innerHTML = `<polyline class="thread" points="${t.x},${y} ${points.map(p => p.join()).join(' ')}"/><g class="tag"><rect y="${y - 17}" height="34" rx="8"/><text text-anchor="middle" x="${t.x}" y="${y + 6}"></text></g>`;
-  const text = $('lit').querySelector('text'), rect = $('lit').querySelector('rect');
-  text.textContent = hits[0].fact.title;
-  const w = text.getComputedTextLength() + 26;
-  rect.setAttribute('width', w); rect.setAttribute('x', t.x - w / 2);
+const pipeline = {
+  en: ['Searches short facts by keyword and by meaning.', 'Calls a tool to move around this page. Invalid calls are ignored.', 'Writes an answer using only the facts it found.', 'Checks it. If it strays from the facts, the resume is quoted instead.'],
+  de: ['Durchsucht kurze Fakten nach Stichwort und Bedeutung.', 'Ruft ein Werkzeug auf, um die Seite zu bewegen. Ungültige Aufrufe werden ignoriert.', 'Schreibt eine Antwort nur aus den gefundenen Fakten.', 'Prüft sie. Weicht sie von den Fakten ab, wird der Lebenslauf zitiert.'],
+};
+const local = (item, de) => (lang === 'de' ? { ...item, ...de[item.id] } : item);
+function render() {
+  root.lang = lang; const de = lang === 'de';
+  for (const [e, v] of english) e.textContent = (de && text.de[e.dataset.i]) || v;
+  for (const [e, v] of englishLabels) e.setAttribute('aria-label', (de && text.de[e.dataset.label]) || v);
+  $('lang').textContent = de ? 'EN' : 'DE'; $('lang').lang = de ? 'en' : 'de'; $('lang').setAttribute('aria-label', de ? 'Switch to English' : 'Auf Deutsch umschalten');
+  const list = projects.map(p => local(p, projectsDe));
+  $('projects').innerHTML = list.map(p => `<section class="step" id="${p.id}"><div><h2>${p.title}</h2><p class="when">${p.when}</p><p>${p.text}</p>
+    ${p.id === 'agent' ? `<ol>${pipeline[lang].map(s => `<li>${s}</li>`).join('')}</ol>` : ''}<p class="tags">${p.tags.join(', ')}</p>${p.link ? `<a href="${p.link}">${p.linkText}</a>` : ''}</div></section>`).join('');
+  $('parts').innerHTML = list.map(p => `<a href="#${p.id}" aria-label="${p.part}: ${p.title}"><span>${p.part}</span></a>`).join('');
+  $('job-list').innerHTML = jobs.map(j => local(j, jobsDe)).map(j => `<article id="${j.id}"><div><h3>${j.role}</h3><p>${j.org}</p><p class="when">${j.when}</p></div><ul>${j.points.map(p => `<li>${p}</li>`).join('')}</ul></article>`).join('');
+  $('skill-list').innerHTML = Object.entries(skills).map(([g, s]) => `<div id="${slug(g)}"><h3>${de ? skillsDe[g] : g}</h3><p>${s.map(x => `<span class="chip">${x}</span>`).join('')}</p></div>`).join('');
+  $('education-list').innerHTML = education.map(e => local(e, educationDe)).map(e => `<article id="${e.id}"><div><h3>${e.title}</h3><p>${e.org}</p><p class="when">${e.when}</p></div><p>${e.text}</p></article>`).join('');
+  const rows = l => l.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('certificates').querySelector('dl').innerHTML = rows(de ? certificatesDe : certificates);
+  $('languages').querySelector('dl').innerHTML = rows(languages.map(([a, b]) => [de ? languagesDe[a] : a, b]));
+  $('ideas').innerHTML = t().ideas.map(q => `<button type="button">${q}</button>`).join('');
+  $('question').placeholder = t().placeholder;
+  if (!$('log').querySelector('.me')) { $('log').replaceChildren(); add('reply', t().welcome); }
+  modelText(); themeLabel(); motionText(); if (!stopHands) { $('hand').textContent = t().handOn; }
+  if ($('result').childElementCount) showFit();
+  steps = [...document.querySelectorAll('.step')]; onScroll();
 }
 
-// ---------- Models, loaded only when the visitor asks ----------
-let worker, vectors, ready = false, writes = false, nextId = 0;
+// ---------- Name: letters widen near the pointer, the line keeps its length ----------
+const letters = [];
+for (const s of $('name').querySelectorAll('span')) { const row = [...s.textContent].map(c => { const i = document.createElement('i'); i.textContent = c; return i; }); s.replaceChildren(...row); letters.push(row); }
+let pointer = null, wave = 0, nameTime = 0;
+function stretch() {
+  const width = innerWidth;
+  for (const [r, row] of letters.entries()) {
+    const at = pointer ?? (0.5 + 0.5 * Math.sin(wave));
+    const pull = row.map((_, i) => { const x = r ? (i + 0.5) / 12 : (i + 0.5) / row.length; return Math.exp(-(((x - at) / 0.16) ** 2)); });
+    const mean = pull.reduce((a, b) => a + b, 0) / row.length;
+    row.forEach((el, i) => { el.style.fontVariationSettings = `"wdth" ${Math.min(125, Math.max(62, 84 + (pull[i] - mean) * 52)).toFixed(1)}`; });
+  }
+}
+function nameLoop(ms) {
+  if (moving && scrollY < innerHeight && !document.hidden) { const d = Math.min(50, ms - nameTime); if (pointer === null) wave += d * 0.0007; stretch(); }
+  nameTime = ms; requestAnimationFrame(nameLoop);
+}
+stretch(); requestAnimationFrame(nameLoop);
+
+// ---------- Device ----------
+let device = null, steps = [], openHand = 0.55;
+const css = n => getComputedStyle(root).getPropertyValue(n).trim();
+const paint = () => device?.colors(css('--ground'), css('--shell'), css('--board'));
+function position() {
+  const y = scrollY + 1; let p = 0;
+  steps.forEach((s, i) => { const top = s.offsetTop, h = s.offsetHeight; if (y >= top) p = i + Math.min(1, (y - top) / h); });
+  return Math.min(p, steps.length - 1);
+}
+function onScroll() {
+  const p = position(), end = $('stage').offsetHeight;
+  document.querySelector('header').classList.toggle('moved', scrollY > 40);
+  document.querySelector('header').classList.toggle('solid', scrollY > end - 64);
+  $('parts').classList.toggle('on', p > 0.6 && p < 5.5);
+  [...$('parts').children].forEach((a, i) => (Math.round(p) === i + 1 ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  device?.set({ p, apart: openHand }); if (p < 5.4 && device) device.set({ rx: 0, ry: look });
+  if (p < 4 && stopHands) handsOff();
+}
+let look = 0;
+addEventListener('scroll', onScroll, { passive: true });
+addEventListener('resize', onScroll);
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  pointer = e.clientY < innerHeight * 0.55 && scrollY < innerHeight * 0.6 ? e.clientX / innerWidth : null;
+  look = moving ? e.clientX / innerWidth - 0.5 : 0;
+  if (position() < 5.4) device?.set({ ry: look, rx: moving ? (e.clientY / innerHeight - 0.5) * 0.6 : 0 });
+});
+import('./device.js').then(({ createDevice }) => {
+  device = createDevice($('device'), { still: reduced });
+  device.move(moving); paint(); onScroll();
+  device.onFrame(d => {
+    const [id, strength] = d.focus(), tag = $('tag');
+    tag.style.opacity = strength > 0.6 ? (strength - 0.6) * 2.5 : 0;
+    if (strength <= 0.6) return;
+    const name = local(projects.find(p => p.id === id), projectsDe).part; if (tag.textContent !== name) tag.textContent = name;
+    const [x, y] = d.top(id); tag.style.transform = `translate(${x}px,${Math.max(y, innerWidth < 860 ? 150 : 108)}px) translate(-50%,-120%)`;
+  });
+  new IntersectionObserver(([e]) => device.show(e.isIntersecting)).observe($('stage'));
+  root.dataset.device = 'on';
+}).catch(e => { console.warn('3D view unavailable:', e); });
+
+const setApart = v => { openHand = v; $('apart').value = Math.round(v * 100); device?.set({ apart: v }); };
+$('apart').oninput = e => setApart(e.target.value / 100);
+let grab = null;
+$('play').onpointerdown = e => { if (e.target !== $('play')) return; grab = [e.clientX, e.clientY, device?.state.rx || 0, device?.state.ry || 0]; $('play').classList.add('drag'); };
+addEventListener('pointermove', e => { if (grab) device?.set({ ry: grab[3] + (e.clientX - grab[0]) / 130, rx: Math.max(-3, Math.min(3, grab[2] + (e.clientY - grab[1]) / 130)) }); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { grab = null; $('play').classList.remove('drag'); });
+
+// ---------- Hand control ----------
+let stopHands = null, handRun = 0;
+const handMessage = m => { if ($('hand-status').textContent !== m) $('hand-status').textContent = m; };
+function handsOff() { handRun++; stopHands?.(); stopHands = null; $('mirror').hidden = true; $('hand').textContent = t().handOn; $('hand').disabled = false; handMessage(lang === 'de' ? text.de.handNote : english.get($('hand-status'))); }
+const bones = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
+$('hand').onclick = async () => {
+  if (stopHands) return handsOff();
+  const run = ++handRun; $('hand').disabled = true; handMessage(t().handLoading);
+  try {
+    const { startHands } = await import('./hands.js'); $('mirror').hidden = false;
+    const g = $('bones').getContext('2d'); g.lineWidth = 3; g.strokeStyle = '#ffcf14';
+    const stop = await startHands($('video'), hand => {
+      if (run !== handRun) return;
+      g.clearRect(0, 0, 240, 180);
+      if (!hand) return handMessage(t().handSearch);
+      for (const b of bones) { g.beginPath(); b.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](hand.points[i].x * 240, hand.points[i].y * 180)); g.stroke(); }
+      setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 });
+      handMessage(t().handSeen(Math.round(hand.open * 10) * 10));
+    });
+    if (run !== handRun) return stop();
+    stopHands = stop; $('hand').textContent = t().handOff;
+  } catch (e) { console.warn(e); if (run === handRun) { $('mirror').hidden = true; handMessage(t().handFail); } }
+  $('hand').disabled = false;
+};
+
+// ---------- Theme, language, motion ----------
+const isDark = () => root.dataset.theme === 'dark';
+if (!root.dataset.theme) root.dataset.theme = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+function themeLabel() { $('theme').setAttribute('aria-label', isDark() ? t().toLight : t().toDark); }
+function setTheme(value) {
+  const apply = () => { root.dataset.theme = value; store('theme', value); themeLabel(); paint(); };
+  if (!document.startViewTransition || !moving || isDark() === (value === 'dark')) return apply();
+  const r = $('theme').getBoundingClientRect(), x = r.x + 22, y = r.y + 22, far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready.then(() => root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.4,0,.1,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+}
+$('theme').onclick = () => setTheme(isDark() ? 'light' : 'dark');
+$('lang').onclick = () => { lang = lang === 'de' ? 'en' : 'de'; store('lang', lang); render(); };
+function motionText() { $('motion').textContent = moving ? t().pause : t().resume2; }
+$('motion').onclick = () => { moving = !moving; store('motion', moving ? 'on' : 'off'); device?.move(moving); motionText(); };
+$('menu').onclick = () => { const on = $('nav').classList.toggle('on'); $('menu').setAttribute('aria-expanded', on); };
+$('nav').onclick = () => { $('nav').classList.remove('on'); $('menu').setAttribute('aria-expanded', false); };
+
+// ---------- Contact ----------
+for (const k of ['linkedin', 'huggingface', 'github']) $(k).href = profile[k];
+$('linkedin-paper').href = profile.linkedin;
+let toastTimer; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 1800); };
+$('copy').onclick = () => navigator.clipboard.writeText(profile.linkedin).then(() => toast(t().copied), () => toast(profile.linkedin));
+const tick = () => { $('clock').textContent = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin', hour12: false }).format(new Date()); }; tick(); setInterval(tick, 5000);
+document.querySelector('.print').onclick = () => print();
+
+// ---------- Job ad ----------
+function showFit() {
+  const { found, missing, total } = compare($('ad').value), out = $('result');
+  out.replaceChildren(); $('skill-list').classList.toggle('checked', total > 0);
+  const el = (tag, content, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(content); return e; };
+  if (!total) { out.append(el('p', t().none)); return; }
+  out.append(el('h3', t().count(found.length, total)));
+  const list = el('ul', ''); out.append(list);
+  for (const f of found) { const a = el('a', f.name + (f.level ? t().level(f.level) : '')); a.href = `#${f.at}`; a.onclick = e => { e.preventDefault(); reveal(f.at); }; list.append(el('li', a)); }
+  if (missing.length) { out.append(el('h3', t().missing)); const no = el('ul', ''); missing.forEach(m => no.append(el('li', m.name, 'chip no'))); out.append(no); }
+  out.append(el('p', t().limit));
+  const plain = s => s.toLowerCase().replace(/[^a-z+]/g, ''), names = found.map(f => plain(f.name));
+  for (const c of $('skill-list').querySelectorAll('.chip')) c.classList.toggle('yes', names.some(n => plain(c.textContent) === n || (n.length > 2 && plain(c.textContent).startsWith(n))));
+}
+$('fit-form').onsubmit = e => { e.preventDefault(); showFit(); };
+$('example').onclick = () => { $('ad').value = exampleAd[lang]; showFit(); };
+
+// ---------- AI models, loaded only when the visitor asks ----------
+let worker, vectors, ready = false, writes = false, loading = false, failed = false, nextId = 0;
 const waiting = new Map();
-function failAll(message) { for (const w of waiting.values()) w.no(Error(message)); waiting.clear(); }
-function run(job, data = {}) {
-  return new Promise((ok, no) => { const id = ++nextId; waiting.set(id, { ok, no }); worker.postMessage({ ...data, job, id }); });
+const failAll = m => { for (const w of waiting.values()) w.no(Error(m)); waiting.clear(); };
+const run = (job, data = {}) => new Promise((ok, no) => { const id = ++nextId; waiting.set(id, { ok, no }); worker.postMessage({ ...data, job, id }); });
+const inEnglish = key => t()[key] ?? text.en[key];
+function modelText() {
+  if (loading) return;
+  const de = lang === 'de'; $('load').hidden = ready || de; $('load').textContent = failed ? inEnglish('retry') : (de ? text.de.load : english.get($('load')));
+  $('status').textContent = de ? text.de.quoting : ready ? (writes ? text.en.writing : text.en.searchOnly) : failed ? text.en.loadFailed : text.en.quoting;
 }
 function startWorker() {
   worker = new Worker('worker.js', { type: 'module' });
   worker.onerror = e => { e.preventDefault(); failAll('worker failed'); };
   worker.onmessage = ({ data: m }) => {
-    if (m.type === 'progress') { $('status').textContent = `Downloading the AI model: ${Math.round(m.bytes / 1e6)} MB`; return; }
-    const w = waiting.get(m.id);
-    if (!w) return;
-    waiting.delete(m.id);
-    m.type === 'done' ? w.ok(m.result) : w.no(Error(m.message));
+    if (m.type === 'progress') { $('status').textContent = text.en.loading(Math.round(m.bytes / 1e6)); return; }
+    const w = waiting.get(m.id); if (!w) return;
+    waiting.delete(m.id); m.type === 'done' ? w.ok(m.result) : w.no(Error(m.message));
   };
 }
 $('load').onclick = async () => {
-  $('load').disabled = true; $('status').textContent = 'Starting the download';
-  try {
-    startWorker();
-    ({ writes } = await run('load'));
-    vectors = await run('embed', { texts: facts.map(f => `${f.title}. ${f.text}`) });
-    ready = true; $('load').hidden = true;
-    $('status').textContent = writes
-      ? 'The AI model is running on your device. It can make mistakes, so each answer lists its sources.'
-      : 'This browser can’t run the writing model, so AI search finds the best facts and quotes them. For written answers, try a recent version of Chrome or Edge on a computer.';
-  } catch (e) {
-    console.error(e); worker?.terminate(); waiting.clear();
-    $('load').disabled = false; $('load').textContent = 'Try again';
-    $('status').textContent = 'The AI model couldn’t load on this device or connection. You can still ask questions and get answers quoted from the resume.';
-  }
+  loading = true; $('load').disabled = true; $('status').textContent = text.en.starting;
+  try { startWorker(); ({ writes } = await run('load')); vectors = await run('embed', { texts: facts.map(f => `${f.title}. ${f.text}`) }); ready = true; }
+  catch (e) { console.warn(e); worker?.terminate(); waiting.clear(); failed = true; }
+  loading = false; $('load').disabled = false; modelText();
 };
 
 // ---------- Conversation ----------
-const act = {
-  open_project: v => [v, `Opened “${projects.find(p => p.id === v).title}”.`],
-  show_skills: v => [slug(v), `Highlighted ${v} skills.`],
-  show_contact: () => ['contact', 'Opened contact details.'],
-};
+const panel = $('agent-panel'); let opener;
+function openAgent() { if (panel.hidden) opener = document.activeElement; panel.hidden = false; $('dock').classList.add('away'); $('question').focus({ preventScroll: true }); }
+function closeAgent() { panel.hidden = true; $('dock').classList.remove('away'); opener?.focus({ preventScroll: true }); }
+for (const b of document.querySelectorAll('.ask-open')) b.onclick = openAgent;
+$('agent-close').onclick = closeAgent;
+addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); panel.hidden ? openAgent() : closeAgent(); }
+  else if (e.key === 'Escape' && !panel.hidden) closeAgent();
+});
 function reveal(id) {
-  const el = $(id);
-  el.scrollIntoView({ block: 'center' });
-  el.classList.remove('found'); void el.offsetWidth; el.classList.add('found');
+  const el = $(id); if (!el) return;
+  if (el.classList.contains('step')) el.scrollIntoView(); else { el.scrollIntoView({ block: 'center' }); el.classList.remove('found'); void el.offsetWidth; el.classList.add('found'); }
+  if (innerWidth < 860 && !panel.hidden) closeAgent();
 }
-function add(cls, text) {
-  const el = document.createElement('div'); el.className = cls;
-  const p = document.createElement('p'); p.textContent = text; el.append(p);
-  $('log').append(el); $('log').scrollTop = $('log').scrollHeight;
-  return { el, p };
+const act = {
+  open_project: v => { reveal(v); return local(projects.find(p => p.id === v), projectsDe).title; },
+  show_skills: v => { reveal(slug(v)); return lang === 'de' ? skillsDe[v] : v; },
+  show_contact: () => reveal('contact'),
+  set_theme: v => { setTheme(v); return v; },
+  take_apart: () => { closeAgent(); setApart(1); reveal('play'); toast(t().did.take_apart()); }, // the panel would cover the camera
+};
+function add(cls, content) {
+  const el = document.createElement('div'), p = document.createElement('p'); el.className = cls; p.textContent = content; el.append(p);
+  $('log').append(el); $('log').scrollTop = $('log').scrollHeight; return { el, p };
 }
 function cite(el, hits, note) {
   const s = document.createElement('small');
   if (hits.length) {
-    s.append('From: ');
-    hits.forEach((h, i) => {
-      const a = document.createElement('a'); a.href = `#${h.fact.at}`; a.textContent = h.fact.title;
-      a.onclick = e => { e.preventDefault(); reveal(h.fact.at); };
-      s.append(i ? ', ' : '', a);
-    });
+    s.append(t().from);
+    hits.forEach((h, i) => { const a = document.createElement('a'); a.href = `#${h.fact.at}`; a.textContent = lang === 'de' ? factTitlesDe[h.fact.id] : h.fact.title; a.onclick = e => { e.preventDefault(); reveal(h.fact.at); }; s.append(i ? ', ' : '', a); });
     s.append('. ');
   }
   if (note) s.append(note);
-  el.append(s); $('log').scrollTop = el.previousSibling.offsetTop - $('log').offsetTop;
+  el.append(s); $('log').scrollTop = el.previousSibling.offsetTop - 8;
 }
-
 let busy = false;
-async function ask(question, { quiet } = {}) {
-  question = question.trim();
-  if (!question || busy) return;
-  busy = true; $('ask').querySelector('button').disabled = true;
-  add('me', question);
-  const { el, p } = add('reply', ready ? 'Searching the resume' : '');
-  let hits = [], note = '', call = ruleToolCall(question);
-  const missing = findMissing(question);
+async function ask(question) {
+  question = question.trim(); if (!question || busy) return;
+  busy = true; $('ask').querySelector('button').disabled = true; add('me', question);
+  const de = lang === 'de', none = de ? NO_ANSWER_DE : NO_ANSWER, { el, p } = add('reply', t().searching);
+  let query = question, hits = [], note = '', call, missing;
+  if (de) ({ english: query, call, missing } = askInGerman(question)); else { call = ruleToolCall(question); missing = findMissing(question); }
+  const command = call && ['set_theme', 'take_apart'].includes(call.name);
   try {
-    const useModel = ready;
-    if (useModel) {
-      const [qv] = await run('embed', { texts: [question] });
-      hits = search(question, vectors, qv);
-      if (writes) call ??= parseToolCall(await run('generate', { messages: toolMessages(question), tools, max: 40 }));
-    } else hits = search(question);
+    const useModel = ready && !command;
+    if (command) hits = [];
+    else if (useModel) {
+      const [qv] = await run('embed', { texts: [query] }); hits = search(query, vectors, qv);
+      if (writes && !de) call ??= parseToolCall(await run('generate', { messages: toolMessages(question), tools, max: 40 }));
+    } else hits = search(query);
     if (missing) hits = hits.filter(h => h.key > 0).slice(0, 1);
-    light(hits);
-    if (missing) p.textContent = missingAnswer(missing, hits);
-    else if (!hits.length) p.textContent = NO_ANSWER;
-    else if (!useModel || !writes) p.textContent = quote(hits);
+    if (command) p.textContent = '';
+    else if (missing) p.textContent = missingAnswer(missing, hits, lang);
+    else if (!hits.length) p.textContent = none;
+    else if (!useModel || !writes || de) p.textContent = quote(hits, lang);
     else {
-      p.textContent = 'Writing and checking an answer';
+      p.textContent = t().drafting;
       const answer = await run('generate', { messages: answerMessages(question, hits), max: 140 });
-      if (isGrounded(answer, hits)) p.textContent = answer.trim();
-      else { p.textContent = quote(hits); note = 'Quoted, because the model’s own wording didn’t pass the source check.'; }
+      if (isGrounded(answer, hits)) p.textContent = answer.trim(); else { p.textContent = quote(hits); note = t().failedCheck; }
     }
   } catch (e) {
-    console.error(e);
-    hits = search(question); light(hits);
-    p.textContent = missing ? missingAnswer(missing, hits) : hits.length ? quote(hits) : NO_ANSWER; note = 'The AI model had a problem, so this is quoted from the resume.';
+    console.warn(e); hits = search(query);
+    p.textContent = missing ? missingAnswer(missing, hits, lang) : hits.length ? quote(hits, lang) : none; note = text.en.modelProblem;
   }
-  if (call && !quiet) { const [id, text] = act[call.name](call.value); note = `${note} ${text}`.trim(); reveal(id); }
-  cite(el, hits, note);
+  if (call) { const did = t().did[call.name](act[call.name](call.value)); if (command) p.textContent = did; else note = `${note} ${did}`.trim(); }
+  if (hits.length || note) cite(el, hits, note);
   busy = false; $('ask').querySelector('button').disabled = false;
 }
-
 $('ask').onsubmit = e => { e.preventDefault(); if (busy) return; const q = $('question').value; $('question').value = ''; ask(q); };
-$('ideas').innerHTML = ['Which internships has Harshvardhan done?', 'Show me the MRI project', 'Which IoT protocols?'].map(q => `<button type="button">${q}</button>`).join('');
 $('ideas').onclick = e => { if (e.target.matches('button')) ask(e.target.textContent); };
-for (const t of document.querySelectorAll('.topic')) {
-  t.onclick = () => ask(t.dataset.ask);
-  t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ask(t.dataset.ask); } };
-}
-ask(topics.vision.ask, { quiet: true });
+
+render();
+if (location.hash.length > 1) $(location.hash.slice(1))?.scrollIntoView();

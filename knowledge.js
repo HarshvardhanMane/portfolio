@@ -5,39 +5,35 @@ export const profile = {
   name: 'Harshvardhan Mane',
   linkedin: 'https://rb.gy/0sdw94',
   huggingface: 'https://huggingface.co/HrshvrdhnM2323',
+  github: 'https://github.com/HarshvardhanMane',
 };
 
-// Circles on the map. x, y and r are in the map's 640 x 640 space.
-export const topics = {
-  vision: { label: 'Computer vision', x: 190, y: 150, r: 142, ask: 'What computer vision work has Harshvardhan done?' },
-  data: { label: 'Machine learning', x: 455, y: 205, r: 158, ask: 'What machine learning experience does Harshvardhan have?' },
-  language: { label: 'Generative AI', x: 130, y: 400, r: 112, ask: 'What does Harshvardhan know about generative AI?' },
-  iot: { label: 'Internet of Things', x: 350, y: 470, r: 138, ask: 'What does Harshvardhan study in IoT?' },
-  person: { label: 'About me', x: 552, y: 480, r: 98, ask: 'Which languages does Harshvardhan speak?' },
-};
+// Subject areas. Each fact below belongs to one.
+export const topics = { vision: 'Computer vision', data: 'Machine learning', language: 'Generative AI', iot: 'Internet of Things', person: 'About me' };
 
+// Each project is one part of the 3D device, in this order from front to back.
 export const projects = [
   {
-    id: 'agent', title: 'Portfolio agent', when: '2026', tags: ['RAG', 'Tool calling', 'Transformers.js', 'WebGPU'],
-    text: 'The assistant at the top of this page. It searches the resume by meaning, can choose an action on the page, and checks its answer against the facts it found. The models run on the visitor’s own device.',
-  },
-  {
-    id: 'coach', title: 'AI fitness coach', when: '2026', tags: ['Pose estimation', 'MediaPipe', 'JavaScript', 'GitHub Actions'],
+    id: 'coach', part: 'Lens', title: 'AI fitness coach', when: '2026', tags: ['Pose estimation', 'MediaPipe', 'JavaScript', 'GitHub Actions'],
     text: 'Counts squats, push-ups and curls from a webcam or video and corrects form in real time. The video is processed on the device.',
     link: 'https://harshvardhanmane.github.io/ai-fitness-coach/', linkText: 'Try the live app',
   },
   {
-    id: 'mri', title: 'Brain tumor and Alzheimer’s detection', when: 'Jun – Aug 2023', tags: ['Deep learning', 'TensorFlow', 'Streamlit', 'MRI'],
+    id: 'mri', part: 'Sensor', title: 'Brain tumor and Alzheimer’s detection', when: 'Jun – Aug 2023', tags: ['Deep learning', 'TensorFlow', 'Streamlit', 'MRI'],
     text: 'Deep learning models that classify MRI scans, with over 93% accuracy in detecting brain tumors and Alzheimer’s. Built for research and learning, not for clinical diagnosis.',
     link: 'https://huggingface.co/spaces/HrshvrdhnM2323/Brain-Tumor-and-Alzheimer-Detection/tree/main', linkText: 'Code and models on Hugging Face',
   },
   {
-    id: 'leave', title: 'College leave management system', when: 'Oct 2023 – Jan 2024', tags: ['Web app', 'Workflow automation'],
-    text: 'A web-based system for college administration that automates leave approvals and record-keeping, and makes each request easier to follow.',
+    id: 'agent', part: 'Processor', title: 'Portfolio agent', when: '2026', tags: ['RAG', 'Tool calling', 'Transformers.js', 'WebGPU'],
+    text: 'The assistant behind the “Ask my AI” button. It searches the resume by meaning, can choose an action on the page, and checks its answer against the facts it found. The models run on the visitor’s own device.',
   },
   {
-    id: 'movies', title: 'Movie recommendation system', when: 'Feb – Apr 2023', tags: ['Collaborative filtering', 'Content-based filtering'],
+    id: 'movies', part: 'Memory', title: 'Movie recommendation system', when: 'Feb – Apr 2023', tags: ['Collaborative filtering', 'Content-based filtering'],
     text: 'A recommendation engine that combines collaborative filtering with content-based methods. It reached 78% accuracy on test datasets.',
+  },
+  {
+    id: 'leave', part: 'Radio', title: 'College leave management system', when: 'Oct 2023 – Jan 2024', tags: ['Web app', 'Workflow automation'],
+    text: 'A web-based system for college administration that automates leave approvals and record-keeping, and makes each request easier to follow.',
   },
 ];
 
@@ -91,7 +87,7 @@ export const facts = [
   { id: 'threestar-face', topic: 'vision', at: 'threestar', title: 'Face detection for lockers', also: 'internship work experience job facial recognition image security biometric', text: 'Harshvardhan was an intern at Three Star Infotech in Kolhapur, India, from June to August 2024, developing face detection for locker security with Python, OpenCV and deep learning.' },
   { id: 'threestar-pipeline', topic: 'vision', at: 'threestar', title: 'Real-time vision pipelines', also: 'camera image recognition authentication', text: 'At Three Star Infotech, Harshvardhan built and tested real-time computer vision pipelines for capturing images and authenticating faces.' },
   { id: 'coach', topic: 'vision', at: 'coach', title: 'AI fitness coach', also: 'project exercise workout sport webcam camera squat pushup gym app live demo', text: 'Harshvardhan built an AI fitness coach, a browser app that uses pose estimation to count exercise reps and correct form in real time.' },
-  { id: 'mri', topic: 'vision', at: 'mri', title: 'MRI classification', also: 'project medical health healthcare brain tumour image best', text: 'Harshvardhan built deep learning models that detect brain tumors and Alzheimer’s from MRI scans with over 93% accuracy, for research and learning rather than clinical diagnosis.' },
+  { id: 'mri', topic: 'vision', at: 'mri', title: 'MRI classification', also: 'accurate accuracy project medical health healthcare brain tumour image best', text: 'Harshvardhan built deep learning models that detect brain tumors and Alzheimer’s from MRI scans with over 93% accuracy, for research and learning rather than clinical diagnosis.' },
   { id: 'mri-app', topic: 'vision', at: 'mri', title: 'MRI models on Hugging Face', also: 'project deploy deployment hosted demo code repository streamlit tensorflow', text: 'The code and models for the MRI project are published on Hugging Face, with a Streamlit interface built on TensorFlow.' },
   { id: 'movies', topic: 'data', at: 'movies', title: 'Movie recommendations', also: 'project recommender film engine', text: 'Harshvardhan built a movie recommendation engine with collaborative filtering and content-based methods, which reached 78% accuracy on test datasets.' },
   { id: 'leave', topic: 'person', at: 'leave', title: 'Leave management system', also: 'project web development website app fullstack software', text: 'Harshvardhan developed a web-based leave management system for college administration that automated approvals and record-keeping.' },
