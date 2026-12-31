@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Harshvardhan Mane</title>
+<meta name="description" content="Portfolio of Harshvardhan Mane, an Internet of Things master’s student who builds machine learning and computer vision projects. Includes an AI agent that runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%231d3fd1'/><circle cx='13' cy='14' r='9' fill='%236f8cff'/><circle cx='21' cy='20' r='5' fill='%23ff8f3f'/></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#projects">Skip to projects</a>
+<header>
+  <a class="home" href="#top">Harshvardhan Mane</a>
+  <nav aria-label="Sections"><a href="#projects">Projects</a><a href="#experience">Experience</a><a href="#skills">Skills</a><a href="#contact">Contact</a></nav>
+</header>
+<main>
+<section class="hero" id="top">
+  <div class="intro">
+    <h1>Harshvardhan Mane builds machine learning for the physical world</h1>
+    <p>Master’s student in Internet of Things in Zwickau, Germany, with internships in machine learning and computer vision. Looking for an internship.</p>
+  </div>
+  <div class="map"><svg id="map" viewBox="0 0 640 640" role="group" aria-label="Map of the resume by topic. Choose a topic to ask about it."></svg></div>
+  <div class="agent">
+    <h2>Ask about my work</h2>
+    <div id="log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
+    <div id="ideas"></div>
+    <form id="ask">
+      <label class="sr" for="question">Your question</label>
+      <input id="question" autocomplete="off" maxlength="300" placeholder="Ask about projects, skills or studies">
+      <button>Ask</button>
+    </form>
+    <div id="model">
+      <p id="status">Answers are quoted from the resume. Load the AI model for written answers. It’s up to 320 MB, and your questions stay on your device.</p>
+      <button id="load" type="button">Load AI model</button>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="projects"><h2>Projects</h2><div id="project-list"></div></section>
+<section class="band tint" id="experience"><h2>Experience</h2><div id="job-list"></div></section>
+<section class="band" id="skills"><h2>Skills</h2><div id="skill-list"></div></section>
+<section class="band tint" id="education">
+  <h2>Education</h2>
+  <div class="study"><div id="education-list"></div>
+  <aside><div id="certificates"><h3>Courses</h3><dl></dl></div><div id="languages"><h3>Languages</h3><dl></dl></div></aside></div>
+</section>
+<section class="band contact" id="contact">
+  <div><h2>Have an internship in mind?</h2>
+  <p>I’m interested in machine learning, computer vision, data and IoT.</p>
+  <p class="links"><a class="button" id="linkedin">Message me on LinkedIn</a><a id="huggingface">Hugging Face</a></p></div>
+</section>
+</main>
+<footer>© 2026 Harshvardhan Mane</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
