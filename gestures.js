@@ -1,5 +1,5 @@
 // Turns hand points into commands for the page:
-// one finger = forward, two fingers = back, fist = stop, whole hand = point, fingertips together then spread = open.
+// one finger = forward, two fingers = back, fist = stop, whole hand = point, holding still, or fingertips together then spread = open.
 // No camera or page code here, so every rule can be tested.
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -65,4 +65,23 @@ export class Commands {
     return { x: this.x, y: this.y, pose: this.now, speed: this.speed(ms, view), open };
   }
   speed(ms, view) { return this.go * view.h * (SLOW + (FAST - SLOW) * clamp((ms - this.went) / RAMP, 0, 1)); }
+}
+
+// Opens something by holding the hand still on it. After opening or scrolling, the hand must
+// move first, so whatever lands under a resting hand doesn't open by itself.
+const WAIT = 350, HOLD = 1300, STILL = 36, MOVE = 60;
+export class Hold {
+  constructor() { this.reset(); }
+  reset() { this.from = null; this.armed = false; this.target = null; }
+  // target: what the hand points at, or null. Returns { progress: 0 to 1, fire }.
+  update(target, x, y, ms) {
+    this.from ??= { x, y };
+    if (!this.armed && Math.hypot(x - this.from.x, y - this.from.y) > MOVE) this.armed = true;
+    if (!target || !this.armed) { this.target = null; return { progress: 0, fire: false }; }
+    if (target !== this.target || Math.hypot(x - this.at.x, y - this.at.y) > STILL) { this.target = target; this.at = { x, y, ms }; }
+    const progress = Math.min(1, Math.max(0, (ms - this.at.ms - WAIT) / HOLD));
+    if (progress < 1) return { progress, fire: false };
+    this.reset(); this.from = { x, y };
+    return { progress: 0, fire: true };
+  }
 }

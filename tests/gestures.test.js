@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Commands, pose } from '../gestures.js';
+import { Commands, Hold, pose } from '../gestures.js';
 
 // A simple 3D hand. Each finger's length is its reach past the knuckle: 1.7 is straight, 0.85 is folded.
 const SHAPES = { open: [1.7, 1.8, 1.8, 1.7], one: [1.7, 0.95, 0.8, 0.9], two: [1.7, 1.9, 0.9, 0.95], three: [1.7, 1.9, 1.8, 1.1], fist: [0.85, 0.85, 0.75, 0.85], bunch: [1.22, 1.28, 1.27, 1.3] };
@@ -62,3 +62,23 @@ test('nothing opens by accident', () => {
 test('the cursor is mirrored and covers the screen', () => {
   assert.ok(play([2500, 'open', 0.9, 0.5]).last.x < 5); assert.ok(play([2500, 'open', 0.1, 0.5]).last.x > 995);
 });
+
+// Holding still to open. Each step is [milliseconds, target, x, y].
+function rest(...steps) {
+  const h = new Hold(); let ms = 0, fired = [], most = 0;
+  for (const [length, target, x, y = 100] of steps) for (let t = 0; t < length; t += 33, ms += 33) { const r = h.update(target, x, y, ms); most = Math.max(most, r.progress); if (r.fire) fired.push([target, ms]); }
+  return { fired, most };
+}
+test('holding still opens once, and not again while the hand rests', () => {
+  const { fired } = rest([100, null, 0], [5000, 'a', 200]); assert.equal(fired.length, 1); assert.equal(fired[0][0], 'a'); assert.ok(fired[0][1] > 1600 && fired[0][1] < 1900);
+});
+test('moving away, moving on the target or passing over it does not open', () => {
+  assert.equal(rest([100, null, 0], [1200, 'a', 200], [300, null, 400], [1200, 'a', 200]).fired.length, 0);
+  assert.equal(rest([100, null, 0], ...Array.from({ length: 8 }, (_, i) => [500, 'a', 200 + (i % 2) * 80])).fired.length, 0);
+  assert.equal(rest([100, null, 0], [300, 'a', 200], [300, 'b', 300], [300, 'c', 400]).most, 0);
+});
+test('something that appears under a resting hand does not open', () => {
+  assert.equal(rest([5000, 'a', 200]).fired.length, 0);
+  assert.deepEqual(rest([100, null, 0], [2000, 'a', 200], [3000, 'b', 210]).fired.map(f => f[0]), ['a']);
+});
+test('a slightly shaky hand still opens', () => assert.equal(rest([100, null, 0], ...Array.from({ length: 70 }, (_, i) => [33, 'a', 200 + (i % 3) * 8])).fired.length, 1));

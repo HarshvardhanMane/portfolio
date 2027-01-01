@@ -109,51 +109,79 @@ addEventListener('pointermove', e => { if (grab) device?.set({ ry: grab[3] + (e.
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { grab = null; $('play').classList.remove('drag'); });
 
 // ---------- Hand control: the whole page can be used without touching anything ----------
-let stopHands = null, handRun = 0, resumeHands = false;
-const learned = new Set();
+let stopHands = null, handRun = 0, resumeHands = false, agreed = false;
 const handMessage = m => { if ($('hand-status').textContent !== m) $('hand-status').textContent = m; };
 const handOn = on => { $('hand-nav').setAttribute('aria-pressed', on); $('hand').textContent = on ? t().handOff : t().handOn; root.classList.toggle('hands', on); };
+const showPose = pose => { for (const li of $('hand-guide').children) li.classList.toggle('now', li.dataset.pose === pose); };
 function handsOff() { handRun++; stopHands?.(); stopHands = null; $('hand-panel').hidden = true; handOn(false); }
-const bones = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
 // Where the hand isn't near a control, the project on screen offers its own link.
 const projectLink = () => (position() > 0.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 ? steps[Math.round(position())]?.querySelector('a[href]') : null) ?? null;
 async function handsOn() {
   const run = ++handRun; let touch, stop;
-  $('hand-panel').hidden = false; $('hand-guide').hidden = false; $('hand-blocked').hidden = true; learned.clear(); handOn(true); handMessage(t().handLoading);
+  $('hand-panel').hidden = false; $('hand-blocked').hidden = true; $('hand-on').hidden = true; $('hand-guide').hidden = false; showPose(''); handOn(true); handMessage(t().handLoading);
   stopHands = () => { touch?.stop(); stop?.(); };
   try {
     const [{ startHands }, { createTouchless }] = await Promise.all([import('./hands.js'), import('./touchless.js')]);
     if (run !== handRun) return;
-    const g = $('bones').getContext('2d'); g.lineWidth = 3; g.lineCap = 'round';
     touch = createTouchless({
-      cursor: $('hand-cursor'), fallback: () => (panel.hidden ? projectLink() : null), onNothing: () => toast(t().handNothing),
+      cursor: $('hand-cursor'), label: $('hand-label'), fallback: () => (panel.hidden && $('viewer').hidden ? projectLink() : null), onNothing: () => toast(t().handNothing),
+      canClose: () => !$('viewer').hidden || !panel.hidden, onClose: () => ($('viewer').hidden ? closeAgent() : closeViewer()), onView: openViewer,
       onNewTab: (url, name, opened) => { $('hand-blocked').hidden = opened; $('hand-link').href = url; $('hand-link').textContent = name; },
-      onUse: what => { learned.add(what); if (learned.size > 2) $('hand-guide').hidden = true; },
       onPoint: (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' })), // the name and camera follow, as with a mouse
     });
     stop = await startHands($('video'), hand => {
       if (run !== handRun) return;
-      const out = touch.update(hand); g.clearRect(0, 0, 240, 180);
+      $('hand-on').hidden = false;
+      const out = touch.update(hand); if (run !== handRun) return; // the hand may just have turned this off
+      showPose(hand ? out.pose : '');
       if (!hand) return handMessage(t().handSearch);
-      g.strokeStyle = out.speed ? '#fff' : '#ffcf14';
-      for (const b of bones) { g.beginPath(); b.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](hand.points[i].x * 240, hand.points[i].y * 180)); g.stroke(); }
-      const playing = position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden;
+      const playing = position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden && $('viewer').hidden;
       if (playing && ['open', 'fist', 'bunch'].includes(out.pose)) { setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 }); }
-      handMessage(playing && ['open', 'fist'].includes(out.pose) ? t().handSeen(Math.round(hand.open * 10) * 10) : t().handPose[out.pose]);
+      handMessage(playing && ['open', 'fist'].includes(out.pose) ? t().handSeen(Math.round(hand.open * 10) * 10) : out.pose === 'none' ? t().handUnclear : '');
     });
     if (run !== handRun) stop();
   } catch (e) {
     console.warn(e); touch?.stop(); if (run !== handRun) return;
-    stopHands = null; handOn(false); $('mirror').hidden = $('hand-guide').hidden = true; handMessage(t().handFail); setTimeout(() => { if (run === handRun) $('hand-panel').hidden = true; $('mirror').hidden = false; }, 7000);
+    stopHands = null; agreed = false; handOn(false); $('hand-on').hidden = $('hand-guide').hidden = true;
+    handMessage(e.name === 'NotAllowedError' ? t().handDenied : e.name === 'NotFoundError' ? t().handNone : t().handFail);
   }
 }
-const toggleHands = () => (stopHands ? handsOff() : handsOn());
+// Explains the camera and asks, before the browser does. Once per visit is enough.
+function toggleHands() {
+  if (stopHands || !$('hand-panel').hidden) return handsOff();
+  if (agreed) return handsOn();
+  $('hand-ask').showModal();
+}
+$('ask-yes').onclick = () => { agreed = true; $('hand-ask').close(); handsOn(); };
+$('ask-no').onclick = () => $('hand-ask').close();
 for (const b of [$('hand'), $('hand-nav'), document.querySelector('.hand-start')]) b.onclick = toggleHands;
 $('hand-off').onclick = handsOff;
 // Never watch from the background. Coming back, for example from a tab opened by hand, turns it on again.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && stopHands) { handsOff(); resumeHands = true; } else if (!document.hidden && resumeHands) { resumeHands = false; handsOn(); }
 });
+
+// ---------- Viewer: shows an app from this site inside the page, so no pop-up is needed ----------
+let viewerOpener;
+const behind = () => document.querySelectorAll('header,main,footer,#dock,#agent-panel');
+function openViewer(url, name) {
+  viewerOpener = document.activeElement; $('viewer-title').textContent = $('viewer-frame').title = projects.find(p => p.link === url)?.title ?? name; $('viewer-link').href = url;
+  $('viewer-frame').src = url; $('viewer').hidden = false; root.classList.add('viewing'); for (const e of behind()) e.inert = true;
+  $('viewer-close').focus({ preventScroll: true });
+}
+function closeViewer() {
+  $('viewer').hidden = true; $('viewer-frame').src = 'about:blank'; root.classList.remove('viewing'); for (const e of behind()) e.inert = false; // leaving the app also turns its camera off
+  viewerOpener?.focus({ preventScroll: true });
+}
+$('viewer-close').onclick = closeViewer;
+// Exercising would look like hand commands, so the two never watch at the same time.
+$('viewer-frame').onload = () => {
+  try {
+    const d = $('viewer-frame').contentDocument;
+    d.addEventListener('click', e => { if (stopHands && e.target.closest('#camera,#answer')) { handsOff(); toast(t().handPaused); } }, true);
+    d.addEventListener('keydown', e => { if (e.key === 'Escape') closeViewer(); });
+  } catch { /* not our page */ }
+};
 
 // ---------- Theme, language, motion ----------
 const isDark = () => root.dataset.theme === 'dark';
@@ -175,7 +203,7 @@ $('nav').onclick = () => { $('nav').classList.remove('on'); $('menu').setAttribu
 // ---------- Contact ----------
 for (const k of ['linkedin', 'huggingface', 'github']) $(k).href = profile[k];
 $('linkedin-paper').href = profile.linkedin;
-let toastTimer; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 1800); };
+let toastTimer; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 2600); };
 $('copy').onclick = () => navigator.clipboard.writeText(profile.linkedin).then(() => toast(t().copied), () => toast(profile.linkedin));
 const tick = () => { $('clock').textContent = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin', hour12: false }).format(new Date()); }; tick(); setInterval(tick, 5000);
 document.querySelector('.print').onclick = () => print();
@@ -232,6 +260,8 @@ for (const b of document.querySelectorAll('.ask-open')) b.onclick = openAgent;
 $('agent-close').onclick = closeAgent;
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); panel.hidden ? openAgent() : closeAgent(); }
+  else if (e.key === 'Escape' && $('hand-ask').open) return;
+  else if (e.key === 'Escape' && !$('viewer').hidden) closeViewer();
   else if (e.key === 'Escape' && !panel.hidden) closeAgent();
   else if (e.key === 'Escape' && stopHands) handsOff();
 });

@@ -29,17 +29,20 @@ Dark colors, a pause button and the system's reduced-motion setting are supporte
 | One finger | Scrolls on |
 | Two fingers | Scrolls back |
 | Fist | Stops |
-| Open hand | Moves the cursor |
-| Open hand, fingertips together, then spread | Opens the link or button. Other sites open in a new tab |
+| Open hand | Moves the cursor. Hold still and the ring fills, then it opens |
+| Fingertips together, then spread | Opens it straight away |
+| Fist, held | Closes the open window |
 | Open hand or fist, at the 3D camera | Opens or closes it |
 
 MediaPipe finds 21 points on the hand. `gestures.js` names the hand's shape by comparing each finger with its own knuckle, so size and distance don't matter. The limits were chosen on one set of HaGRID photos and checked on 143 others. Where a hand was found, one finger was right in 18 of 21, two fingers in 41 of 45 and an open hand in 21 of 23. One and two fingers were never mixed up.
 
 Scrolling starts slowly and stays gentle. To change that, edit `SLOW`, `FAST` and `RAMP`. A fist stops it at once. Opening only works straight after pointing, because a fist can look like fingertips together.
 
-Browsers may block the first new tab, because a gesture isn't a click. The page then shows the link and explains how to allow it.
+The fitness coach opens inside the page, and the hand can use it there. Other sites open in a new tab. Browsers may block that, because a gesture isn't a click, so the page then shows the link and explains how to allow it.
 
-The video never leaves the device, and the webcam turns off while the tab is hidden.
+After opening or scrolling, the hand has to move before holding still works again. Otherwise, whatever lands under a resting hand would open by itself.
+
+The page explains the camera and asks before the browser does. The video is never shown, recorded or sent, and the camera turns off while the tab is hidden. Hand control also stops when the fitness coach starts its own camera.
 
 ## How the agent works
 
