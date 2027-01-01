@@ -24,17 +24,22 @@ Dark colors, a pause button and the system's reduced-motion setting are supporte
 
 ## How hand control works
 
-| Gesture | Action |
+| Hand | Action |
 | --- | --- |
-| Move your hand | Moves the cursor |
-| Pinch and move up or down | Scrolls. Let go while moving to flick |
-| Quick pinch | Taps the link or button |
-| Pinch and swipe sideways | Goes to the next or previous section |
+| One finger | Scrolls on |
+| Two fingers | Scrolls back |
+| Fist | Stops |
+| Open hand | Moves the cursor |
+| Open hand, fingertips together, then spread | Opens the link or button. Other sites open in a new tab |
 | Open hand or fist, at the 3D camera | Opens or closes it |
 
-MediaPipe finds 21 points on the hand. `gestures.js` compares the gap between thumb and finger with the palm, so distance from the webcam doesn't matter. The limits come from 138 photos in the HaGRID dataset: 21 of 23 pinches were under 0.3, and every open hand was over 0.45. Starting and ending a pinch use different limits, so a shaky hand doesn't tap twice.
+MediaPipe finds 21 points on the hand. `gestures.js` names the hand's shape by comparing each finger with its own knuckle, so size and distance don't matter. The limits were chosen on one set of HaGRID photos and checked on 143 others. Where a hand was found, one finger was right in 18 of 21, two fingers in 41 of 45 and an open hand in 21 of 23. One and two fingers were never mixed up.
 
-The video never leaves the device, and the webcam turns off when the tab is hidden.
+Scrolling starts slowly and stays gentle. To change that, edit `SLOW`, `FAST` and `RAMP`. A fist stops it at once. Opening only works straight after pointing, because a fist can look like fingertips together.
+
+Browsers may block the first new tab, because a gesture isn't a click. The page then shows the link and explains how to allow it.
+
+The video never leaves the device, and the webcam turns off while the tab is hidden.
 
 ## How the agent works
 

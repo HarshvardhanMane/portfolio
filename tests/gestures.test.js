@@ -1,60 +1,64 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Gestures, pinchGap, fingerOut } from '../gestures.js';
+import { Commands, pose } from '../gestures.js';
 
-// A simple hand: wrist at the bottom, palm 0.2 high. gap is the pinch gap, x and y where the fingers meet.
-function hand(x, y, gap, { size = 1, fist = false } = {}) {
-  const at = (dx, dy) => ({ x: x + (dx * size) / (4 / 3), y: y + dy * size, z: 0 }), p = Array.from({ length: 21 }, () => at(0, 0));
-  p[0] = at(0, 0.34); p[9] = at(0, 0.14); p[5] = at(-0.05, 0.14); p[17] = at(0.09, 0.17);
-  p[4] = at(-gap * 0.1, 0); p[8] = at(gap * 0.1, 0);
-  const world = p.map(q => ({ ...q })); if (fist) world[8] = { ...p[5], y: p[5].y + 0.05 * size };
-  return { points: p, world, aspect: 4 / 3 };
+// A simple 3D hand. Each finger's length is its reach past the knuckle: 1.7 is straight, 0.85 is folded.
+const SHAPES = { open: [1.7, 1.8, 1.8, 1.7], one: [1.7, 0.95, 0.8, 0.9], two: [1.7, 1.9, 0.9, 0.95], three: [1.7, 1.9, 1.8, 1.1], fist: [0.85, 0.85, 0.75, 0.85], bunch: [1.22, 1.28, 1.27, 1.3] };
+function hand(shape, x = 0.5, y = 0.52, size = 1) {
+  const w = Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 })), put = (i, px, py) => { w[i] = { x: px * size, y: -py * size, z: 0 }; };
+  const wide = shape === 'bunch' || shape === 'fist' ? 0.1 : 0.6;
+  [[5, -0.3], [9, 0], [13, 0.25], [17, 0.45]].forEach(([k, kx], i) => {
+    const l = Math.hypot(kx, 1), ux = kx / l, uy = 1 / l, far = SHAPES[shape][i] * l; put(k, kx, 1);
+    const a = Math.atan2(ux, uy) * (wide === 0.6 ? 1 : 0.25); put([8, 12, 16, 20][i], Math.sin(a) * far, Math.cos(a) * far);
+  });
+  put(4, shape === 'open' ? -1.1 : -0.12, shape === 'open' ? 1 : 1.05);
+  const points = w.map(() => ({ x, y, z: 0 }));
+  return { points, world: w };
 }
 const view = { w: 1000, h: 800 };
-// Each step is [milliseconds, hand or null]. Runs at 30 pictures a second between steps.
-function play(steps, g = new Gestures()) {
-  const all = []; let ms = 0, out;
-  for (const [length, make] of steps) for (let t = 0; t < length; t += 33, ms += 33) { out = g.update(make(t / length), ms, view); all.push(...out.events); }
-  return { events: all, types: all.map(e => e.type), out };
+// Each step is [milliseconds, shape or null, x, y], at 30 pictures a second.
+function play(...steps) {
+  const c = new Commands(), log = []; let ms = 0;
+  for (const [length, shape, x, y] of steps) for (let t = 0; t < length; t += 33, ms += 33) log.push({ ms, ...c.update(shape && hand(shape, x, y), ms, view) });
+  return { log, last: log.at(-1), opened: log.filter(o => o.open).map(o => o.open) };
 }
-const open = (x, y) => () => hand(x, y, 1), shut = (x, y) => () => hand(x, y, 0.1);
-const sum = l => l.filter(e => e.type === 'scroll').reduce((n, e) => n + e.dy, 0);
 
-test('pinch gap does not depend on distance from the webcam', () => {
-  for (const size of [0.5, 1, 1.8]) { assert.ok(Math.abs(pinchGap(hand(0.5, 0.4, 0.2, { size }).points) - 0.2) < 0.01); }
-  assert.ok(fingerOut(hand(0.5, 0.4, 0.1).world)); assert.ok(!fingerOut(hand(0.5, 0.4, 0.1, { fist: true }).world));
+test('shapes are named at any distance from the webcam', () => {
+  for (const size of [0.4, 1, 3]) for (const s of ['open', 'one', 'two', 'fist', 'bunch']) assert.equal(pose(hand(s, 0.5, 0.5, size).world), s);
+  assert.equal(pose(hand('three').world), 'none');
 });
-test('moving an open hand or making a fist does nothing', () => {
-  assert.deepEqual(play([[1500, t => hand(0.3 + t * 0.4, 0.3 + t * 0.2, 1)], [600, () => hand(0.6, 0.5, 0.1, { fist: true })]]).events, []);
+test('one finger scrolls on, two fingers scroll back', () => {
+  assert.ok(play([600, 'one']).last.speed > 0); assert.ok(play([600, 'two']).last.speed < 0);
+  assert.ok(play([600, 'one'], [400, 'two']).last.speed < 0);
+});
+test('scrolling starts slowly and stays gentle', () => {
+  const { log } = play([4000, 'one']), speeds = log.map(o => o.speed).filter(Boolean);
+  assert.ok(speeds[0] < view.h * 0.16); assert.ok(Math.max(...speeds) <= view.h * 0.4 + 1);
+  for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] >= speeds[i - 1]);
+});
+test('a fist stops scrolling in the same picture', () => {
+  const { log } = play([1000, 'one'], [200, 'fist']), first = log.find(o => o.ms >= 1000 && o.pose === 'fist');
+  assert.equal(first.speed, 0); assert.ok(first.ms <= 1000 + 66);
+});
+test('an open hand or no hand stops scrolling too', () => {
+  assert.equal(play([1000, 'one'], [300, 'open']).last.speed, 0); assert.equal(play([1000, 'one'], [600, null]).last.speed, 0);
+});
+test('a brief unclear picture or a short loss of the hand does not interrupt scrolling', () => {
+  for (const bad of ['three', null]) assert.ok(play([1000, 'one'], [120, bad], [60, 'one']).log.slice(-8).every(o => o.speed > 0));
+});
+test('passing through one finger while opening the hand does not scroll', () => {
+  assert.ok(play([500, 'fist'], [80, 'one'], [80, 'two'], [500, 'open']).log.every(o => !o.speed));
+});
+test('fingertips together, then spread, opens once where the hand pointed', () => {
+  const { opened } = play([900, 'open', 0.5, 0.52], [400, 'bunch', 0.5, 0.52], [500, 'open', 0.5, 0.52]);
+  assert.equal(opened.length, 1); assert.ok(Math.abs(opened[0].x - 500) < 8 && Math.abs(opened[0].y - 400) < 8);
+  assert.equal(play([600, 'open'], [300, 'bunch'], [120, 'three'], [400, 'open']).opened.length, 1);
+});
+test('nothing opens by accident', () => {
+  for (const steps of [[[2000, 'open']], [[500, 'open'], [400, 'fist'], [500, 'open']], [[500, 'bunch'], [500, 'open']],
+    [[800, 'one'], [300, 'fist'], [300, 'bunch'], [500, 'open']], [[800, 'two'], [300, 'bunch'], [500, 'open']], [[500, 'open'], [300, 'bunch'], [600, 'fist'], [500, 'open']], [[500, 'open'], [300, 'bunch'], [700, null], [500, 'open']]])
+    assert.equal(play(...steps).opened.length, 0, JSON.stringify(steps));
 });
 test('the cursor is mirrored and covers the screen', () => {
-  assert.ok(play([[1500, open(0.85, 0.44)]]).out.x < 5); assert.ok(play([[1500, open(0.15, 0.44)]]).out.x > 995);
-  const { x, y } = play([[1500, open(0.5, 0.44)]]).out; assert.ok(Math.abs(x - 500) < 5 && Math.abs(y - 400) < 5);
-});
-test('a quick pinch taps once, where the hand was pointing', () => {
-  const { types, events } = play([[600, open(0.5, 0.44)], [200, shut(0.5, 0.45)], [200, open(0.5, 0.44)]]);
-  assert.deepEqual(types, ['press', 'tap']); assert.ok(Math.abs(events[1].x - 500) < 6 && Math.abs(events[1].y - 400) < 6);
-});
-test('a shaky gap between the limits does not tap twice', () => {
-  let n = 0; const shaky = () => hand(0.5, 0.44, n++ % 2 ? 0.28 : 0.4);
-  assert.deepEqual(play([[300, open(0.5, 0.44)], [500, shaky], [200, open(0.5, 0.44)]]).types, ['press', 'tap']);
-});
-test('a long still pinch is not a tap', () => assert.deepEqual(play([[300, open(0.5, 0.44)], [1300, shut(0.5, 0.44)], [200, open(0.5, 0.44)]]).types, ['press']));
-test('pinch and move up scrolls down, as on a phone, and ends with a flick', () => {
-  const up = play([[300, open(0.5, 0.6)], [600, t => hand(0.5, 0.6 - t * 0.3, 0.1)], [100, open(0.5, 0.3)]]);
-  assert.ok(sum(up.events) > 350, sum(up.events)); assert.ok(up.events.at(-1).type === 'flick' && up.events.at(-1).speed > 0.3); assert.ok(!up.types.includes('tap'));
-  assert.ok(sum(play([[300, open(0.5, 0.3)], [600, t => hand(0.5, 0.3 + t * 0.3, 0.1)], [100, open(0.5, 0.6)]]).events) < -350);
-});
-test('stopping before letting go does not flick far', () => {
-  const end = play([[300, open(0.5, 0.6)], [500, t => hand(0.5, 0.6 - t * 0.3, 0.1)], [500, shut(0.5, 0.3)], [100, open(0.5, 0.3)]]).events.at(-1);
-  assert.equal(end.type, 'flick'); assert.ok(Math.abs(end.speed) < 0.05);
-});
-test('sideways swipes change section and never scroll', () => {
-  const left = play([[300, open(0.35, 0.44)], [500, t => hand(0.35 + t * 0.3, 0.44, 0.1)], [100, open(0.65, 0.44)]]);
-  assert.deepEqual(left.types, ['press', 'swipe']); assert.equal(left.events[1].step, 1);
-  assert.equal(play([[300, open(0.65, 0.44)], [500, t => hand(0.65 - t * 0.3, 0.44, 0.1)], [100, open(0.35, 0.44)]]).events[1].step, -1);
-});
-test('losing the hand for a moment keeps the pinch; longer cancels it without a tap', () => {
-  assert.deepEqual(play([[300, open(0.5, 0.44)], [150, shut(0.5, 0.44)], [150, () => null], [100, shut(0.5, 0.44)], [100, open(0.5, 0.44)]]).types, ['press', 'tap']);
-  const gone = play([[300, open(0.5, 0.44)], [150, shut(0.5, 0.44)], [600, () => null]]); assert.deepEqual(gone.types, ['press']); assert.ok(gone.out.lost);
+  assert.ok(play([2500, 'open', 0.9, 0.5]).last.x < 5); assert.ok(play([2500, 'open', 0.1, 0.5]).last.x > 995);
 });

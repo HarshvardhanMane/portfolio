@@ -108,41 +108,38 @@ $('play').onpointerdown = e => { if (e.target !== $('play')) return; grab = [e.c
 addEventListener('pointermove', e => { if (grab) device?.set({ ry: grab[3] + (e.clientX - grab[0]) / 130, rx: Math.max(-3, Math.min(3, grab[2] + (e.clientY - grab[1]) / 130)) }); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { grab = null; $('play').classList.remove('drag'); });
 
-// ---------- Hand control: the whole page works like a touchscreen ----------
-let stopHands = null, handRun = 0;
+// ---------- Hand control: the whole page can be used without touching anything ----------
+let stopHands = null, handRun = 0, resumeHands = false;
 const learned = new Set();
 const handMessage = m => { if ($('hand-status').textContent !== m) $('hand-status').textContent = m; };
 const handOn = on => { $('hand-nav').setAttribute('aria-pressed', on); $('hand').textContent = on ? t().handOff : t().handOn; root.classList.toggle('hands', on); };
 function handsOff() { handRun++; stopHands?.(); stopHands = null; $('hand-panel').hidden = true; handOn(false); }
 const bones = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
-// Every screen a sideways swipe can stop at.
-function swipe(step) {
-  const stops = [...steps, ...document.querySelectorAll('.band')], tops = stops.map(s => s.getBoundingClientRect().top);
-  let at = 0; tops.forEach((top, i) => { if (top < innerHeight * 0.4) at = i; });
-  stops[Math.max(0, Math.min(stops.length - 1, at + step))].scrollIntoView();
-}
+// Where the hand isn't near a control, the project on screen offers its own link.
+const projectLink = () => (position() > 0.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 ? steps[Math.round(position())]?.querySelector('a[href]') : null) ?? null;
 async function handsOn() {
   const run = ++handRun; let touch, stop;
-  $('hand-panel').hidden = false; $('hand-guide').hidden = false; learned.clear(); handOn(true); handMessage(t().handLoading);
+  $('hand-panel').hidden = false; $('hand-guide').hidden = false; $('hand-blocked').hidden = true; learned.clear(); handOn(true); handMessage(t().handLoading);
   stopHands = () => { touch?.stop(); stop?.(); };
   try {
     const [{ startHands }, { createTouchless }] = await Promise.all([import('./hands.js'), import('./touchless.js')]);
     if (run !== handRun) return;
     const g = $('bones').getContext('2d'); g.lineWidth = 3; g.lineCap = 'round';
     touch = createTouchless({
-      cursor: $('hand-cursor'), onSwipe: swipe,
-      onUse: what => { learned.add(what); if (learned.has('tap') && learned.has('scroll')) $('hand-guide').hidden = true; },
+      cursor: $('hand-cursor'), fallback: () => (panel.hidden ? projectLink() : null), onNothing: () => toast(t().handNothing),
+      onNewTab: (url, name, opened) => { $('hand-blocked').hidden = opened; $('hand-link').href = url; $('hand-link').textContent = name; },
+      onUse: what => { learned.add(what); if (learned.size > 2) $('hand-guide').hidden = true; },
       onPoint: (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' })), // the name and camera follow, as with a mouse
     });
     stop = await startHands($('video'), hand => {
       if (run !== handRun) return;
       const out = touch.update(hand); g.clearRect(0, 0, 240, 180);
       if (!hand) return handMessage(t().handSearch);
-      g.strokeStyle = out.down ? '#fff' : '#ffcf14';
+      g.strokeStyle = out.speed ? '#fff' : '#ffcf14';
       for (const b of bones) { g.beginPath(); b.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](hand.points[i].x * 240, hand.points[i].y * 180)); g.stroke(); }
       const playing = position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden;
-      if (playing && !out.down) { setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 }); }
-      handMessage(out.down ? t().handPressed : playing ? t().handSeen(Math.round(hand.open * 10) * 10) : t().handReady);
+      if (playing && ['open', 'fist', 'bunch'].includes(out.pose)) { setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 }); }
+      handMessage(playing && ['open', 'fist'].includes(out.pose) ? t().handSeen(Math.round(hand.open * 10) * 10) : t().handPose[out.pose]);
     });
     if (run !== handRun) stop();
   } catch (e) {
@@ -153,7 +150,10 @@ async function handsOn() {
 const toggleHands = () => (stopHands ? handsOff() : handsOn());
 for (const b of [$('hand'), $('hand-nav'), document.querySelector('.hand-start')]) b.onclick = toggleHands;
 $('hand-off').onclick = handsOff;
-document.addEventListener('visibilitychange', () => { if (document.hidden && stopHands) handsOff(); }); // never watch from the background
+// Never watch from the background. Coming back, for example from a tab opened by hand, turns it on again.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && stopHands) { handsOff(); resumeHands = true; } else if (!document.hidden && resumeHands) { resumeHands = false; handsOn(); }
+});
 
 // ---------- Theme, language, motion ----------
 const isDark = () => root.dataset.theme === 'dark';

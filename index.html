@@ -93,10 +93,11 @@
 <aside id="hand-panel" data-label="handPanel" aria-label="Hand control" hidden>
   <div id="mirror"><video id="video" muted playsinline></video><canvas id="bones" width="240" height="180"></canvas></div>
   <p id="hand-status" role="status"></p>
-  <ul id="hand-guide"><li data-i="guideScroll">Pinch and move up or down to scroll</li><li data-i="guideTap">Pinch quickly to tap</li><li data-i="guideSwipe">Pinch and swipe sideways to change section</li></ul>
+  <ul id="hand-guide"><li data-i="guideOne">One finger: scroll on</li><li data-i="guideTwo">Two fingers: scroll back</li><li data-i="guideFist">Fist: stop</li><li data-i="guideOpen">Open hand: point. Fingertips together, then spread: open it</li></ul>
+  <p id="hand-blocked" hidden><a id="hand-link" target="_blank" rel="noopener"></a> <span data-i="handBlocked">Your browser blocked the new tab. Click the link, or allow pop-ups for this site and try again.</span></p>
   <button id="hand-off" data-i="handOffLong">Turn webcam off</button>
 </aside>
-<div id="hand-cursor" aria-hidden="true" hidden></div>
+<div id="hand-cursor" aria-hidden="true" hidden><i></i></div>
 <div id="toast" role="status"></div>
 <noscript><p class="band">This page needs JavaScript. My profile is also on <a href="https://huggingface.co/HrshvrdhnM2323">Hugging Face</a> and <a href="https://github.com/HarshvardhanMane">GitHub</a>.</p></noscript>
 <script type="module" src="app.js"></script>
