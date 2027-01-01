@@ -4,6 +4,7 @@ import { search, tools, parseToolCall, ruleToolCall, quote, answerMessages, tool
 import { compare, exampleAd } from './fit.js';
 import { text } from './text.js';
 import { Tour, stops, ease } from './tour.js';
+import { createCursor, slowDown, throwSpeed } from './cursor.js';
 
 const $ = id => document.getElementById(id), root = document.documentElement;
 const slug = s => 'skill-' + s.toLowerCase().replace(/\W+/g, '-');
@@ -107,8 +108,8 @@ import('./device.js').then(({ createDevice }) => {
 const setApart = v => { openHand = v; $('apart').value = Math.round(v * 100); device?.set({ apart: v }); };
 $('apart').oninput = e => setApart(e.target.value / 100);
 // ---------- Parts: grab one, pull it out, and its project opens ----------
-let pulled = null, grab = null, carrying = null;
-const FAR = 1.1; // how far a part must be pulled before it stays out
+let pulled = null, grab = null, carrying = null, spin = null;
+const FAR = 1.1, THROW = 0.9; // a part stays out when it's pulled this far, or thrown this fast (pixels a ms)
 const partInfo = id => local(projects.find(p => p.id === id), projectsDe);
 const inPlay = () => position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden && $('viewer').hidden;
 const onCanvas = (x, y) => { const r = $('device').getBoundingClientRect(); return [x - r.left, y - r.top]; };
@@ -124,27 +125,36 @@ function pullOut(id) { if (openHand < 0.5) setApart(0.55); pulled = id; device?.
 function putBack() { const id = pulled; pulled = null; device?.show(null); drawPulled(); if (id && document.activeElement === document.body) $('grab-list').querySelector(`[data-part="${id}"]`)?.focus({ preventScroll: true }); }
 function takePart(id, x, y) { carrying = { id, far: 0 }; if (pulled) { pulled = null; drawPulled(); } device.grab(id, ...onCanvas(x, y)); $('play').classList.add('drag'); }
 function carry(x, y) { if (carrying) carrying.far = device.drag(...onCanvas(x, y)); }
-function letGo(keep) { if (!carrying) return; const { id, far } = carrying; carrying = null; device.drop(); $('play').classList.remove('drag'); if (keep && far > FAR) pullOut(id); else { device.show(null); device.hover(null); } }
+function letGo(keep, speed = 0) { if (!carrying) return; const { id, far } = carrying; carrying = null; device.drop(); $('play').classList.remove('drag'); if (keep && (far > FAR || speed > THROW)) pullOut(id); else { device.show(null); device.hover(null); } }
 $('grab-list').onclick = e => { const id = e.target.dataset.part; if (id) (id === pulled ? putBack() : pullOut(id)); };
 
+let trail = []; // the last moments of a drag, to know how fast something was thrown
+function spinOn(ms) {
+  if (!spin || !device || position() < 5.4) { spin = null; return; }
+  const dt = Math.min(50, ms - spin.ms); spin.ms = ms; spin.x = slowDown(spin.x, dt); spin.y = slowDown(spin.y, dt);
+  device.set({ ry: device.state.ry + spin.x * dt, rx: Math.max(-3, Math.min(3, device.state.rx + spin.y * dt)) });
+  if (spin.x || spin.y) requestAnimationFrame(spinOn); else spin = null;
+}
 $('play').onpointerdown = e => {
   if (e.target !== $('play') || e.button) return;
-  const id = partUnder(e.clientX, e.clientY); grab = [e.clientX, e.clientY, device?.state.rx || 0, device?.state.ry || 0, id]; $('play').classList.add('drag');
+  spin = null; trail = []; const id = partUnder(e.clientX, e.clientY); grab = [e.clientX, e.clientY, device?.state.rx || 0, device?.state.ry || 0, id]; $('play').classList.add('drag');
   try { $('play').setPointerCapture(e.pointerId); } catch { /* a hand has no pointer to capture */ }
   if (id) takePart(id, e.clientX, e.clientY);
 };
 // On a touchscreen, starting on a part moves the part. Starting anywhere else still scrolls.
 $('play').addEventListener('touchstart', e => { const f = e.touches[0]; if (e.target === $('play') && partUnder(f.clientX, f.clientY)) e.preventDefault(); }, { passive: false });
 addEventListener('pointermove', e => {
+  if (grab) { for (const p of e.getCoalescedEvents?.() ?? []) trail.push([p.clientX, p.clientY, p.timeStamp]); trail.push([e.clientX, e.clientY, e.timeStamp]); trail = trail.slice(-40); }
   if (grab?.[4]) return carry(e.clientX, e.clientY);
   if (grab) return device?.set({ ry: grab[3] + (e.clientX - grab[0]) / 130, rx: Math.max(-3, Math.min(3, grab[2] + (e.clientY - grab[1]) / 130)) });
   if (e.isTrusted && e.pointerType !== 'touch' && device) { const id = e.target === $('play') ? partUnder(e.clientX, e.clientY) : null; device.hover(id); $('play').classList.toggle('on-part', !!id); }
 });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => {
   if (!grab) return; const [x, y, , , id] = grab; grab = null; $('play').classList.remove('drag');
-  if (!id) return;
+  const [vx, vy] = n === 'pointerup' ? throwSpeed(trail, e.timeStamp) : [0, 0];
+  if (!id) { if (moving && Math.hypot(vx, vy) > 0.15) { spin = { x: vx / 130, y: vy / 130, ms: performance.now() }; requestAnimationFrame(spinOn); } return; }
   const click = n === 'pointerup' && Math.hypot(e.clientX - x, e.clientY - y) < 7; // a click pulls it out too
-  letGo(n === 'pointerup'); if (click) pullOut(id);
+  letGo(n === 'pointerup', Math.hypot(vx, vy)); if (click) pullOut(id);
 });
 
 // ---------- Hand control: the whole page can be used without touching anything ----------
@@ -299,9 +309,18 @@ function setTheme(value) {
 $('theme').onclick = () => setTheme(isDark() ? 'light' : 'dark');
 $('lang').onclick = () => { lang = lang === 'de' ? 'en' : 'de'; store('lang', lang); render(); };
 function motionText() { $('motion').textContent = moving ? t().pause : t().resume2; }
-$('motion').onclick = () => { moving = !moving; store('motion', moving ? 'on' : 'off'); device?.move(moving); motionText(); };
+$('motion').onclick = () => { moving = !moving; store('motion', moving ? 'on' : 'off'); device?.move(moving); motionText(); cursorOn(); };
 $('menu').onclick = () => { const on = $('nav').classList.toggle('on'); $('menu').setAttribute('aria-expanded', on); };
 $('nav').onclick = () => { $('nav').classList.remove('on'); $('menu').setAttribute('aria-expanded', false); };
+
+// ---------- Living cursor ----------
+const mouse = createCursor({
+  dot: $('cursor-dot'), ring: $('cursor-ring'), label: $('cursor-label').firstElementChild,
+  hint: target => (target !== $('play') || !device ? null : carrying ? { size: 30 } : grab ? { size: 52 } : pulled || !inPlay() ? null : $('play').classList.contains('on-part') ? { text: t().pull, size: 64 } : { text: t().turn, size: 52 }),
+});
+const fine = matchMedia('(hover:hover) and (pointer:fine)');
+const cursorOn = () => mouse.enable(fine.matches && moving);
+fine.onchange = cursorOn; cursorOn();
 
 // ---------- Contact ----------
 for (const k of ['linkedin', 'huggingface', 'github']) $(k).href = profile[k];

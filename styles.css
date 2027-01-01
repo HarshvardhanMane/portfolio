@@ -56,6 +56,13 @@ body:has(#agent-panel:not([hidden])) #hand-panel{right:auto;left:18px;bottom:18p
 #viewer{position:fixed;z-index:13;inset:14px;background:#fff;color:#15171c;color-scheme:light;border-radius:20px;overflow:hidden;display:grid;grid-template-rows:auto 1fr;box-shadow:0 0 0 2px #15171c,0 0 0 100vmax #15171cb8}.hands #viewer{right:272px}
 .viewer-head{display:flex;align-items:center;gap:8px 18px;padding:8px 12px 8px 20px}.viewer-head h2{font-size:23px;margin-right:auto}.viewer-head a{font-weight:600;min-height:44px;display:inline-flex;align-items:center}.viewer-head button{min-height:44px;border:2px solid #15171c;border-radius:22px;padding:0 20px;background:none;font-weight:700}
 #viewer-frame{width:100%;height:100%;border:0}.viewing{overflow:hidden}.viewing #hand-panel{bottom:14px}
+#cursor-ring,#cursor-dot,#cursor-label{position:fixed;left:0;top:0;z-index:50;pointer-events:none;opacity:0;will-change:transform}
+.living :is(#cursor-ring,#cursor-dot,#cursor-label){opacity:1}
+/* Inverts what's underneath, so it shows on any color. */
+#cursor-ring{border:2.5px solid #fff;mix-blend-mode:difference}#cursor-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;mix-blend-mode:difference}
+#cursor-ring.wraps{border-width:3px}#cursor-ring.beat::after{content:"";position:absolute;inset:-3px;border-radius:inherit;border:3px solid #fff;animation:beat .4s forwards}@keyframes beat{to{opacity:0;scale:1.35}}
+#cursor-label b{position:absolute;left:38px;top:-15px;background:#15171c;color:#fff;font-size:15px;line-height:1.3;padding:5px 12px;border-radius:15px}#cursor-label b:empty{display:none}#cursor-label b.left{left:auto;right:38px}
+.living,.living *{cursor:none!important}.living :is(button,.main){transition:translate .22s ease-out,background .2s,color .2s}
 #hand-cursor{position:fixed;z-index:40;left:-28px;top:-28px;width:56px;height:56px;pointer-events:none}
 #hand-cursor::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--red) var(--hold,0%),#15171c40 0);border:4px solid #fff;box-shadow:0 0 0 2.5px #15171c,inset 0 0 0 2px #15171c;transition:scale .15s,background .15s}
 #hand-cursor:is([data-pose=one],[data-pose=two],[data-pose=fist])::before{background:conic-gradient(var(--red) var(--hold,0%),#15171c 0)}#hand-cursor[data-pose=bunch]::before{scale:.5;background:var(--red)}
@@ -124,7 +131,7 @@ button:disabled{opacity:.55;cursor:default}#model{display:flex;gap:14px;align-it
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}.found,#hand-cursor i{animation:none!important}.found{outline:4px solid var(--red)}}
 @media print{
   :root,:root[data-theme=dark]{--ground:#fff;--on:#000;--bg:#fff;--ink:#000;--soft:#333;--line:#bbb;--flip:#fff;--onflip:#000;--flipline:#999;color-scheme:light}
-  @page{margin:14mm}body{font-size:10.5pt;line-height:1.35}header,#track,#dock,#agent-panel,#hand-panel,#hand-cursor,#viewer,#tour,#start,#play,#toast,footer,.actions,.hint,#fit .cols>div:first-child,#agent ol,#contact h2,#contact .lead,#contact .links>span{display:none!important}
+  @page{margin:14mm}body{font-size:10.5pt;line-height:1.35}header,#track,#dock,#agent-panel,#hand-panel,#hand-cursor,#cursor-ring,#cursor-dot,#cursor-label,#viewer,#tour,#start,#play,#toast,footer,.actions,.hint,#fit .cols>div:first-child,#agent ol,#contact h2,#contact .lead,#contact .links>span{display:none!important}
   header,.step,.band,#name{padding-inline:0}#name{position:static;font-size:30pt}#name>span{display:inline}#name>span+span::before{content:" "}#name i{font-variation-settings:none!important}
   .step{min-height:0;display:block;padding:0;break-inside:avoid;margin-top:9pt}.step>div,.hero>div{width:100%;gap:2pt;display:grid}.step h2,h3,#job-list h3{font-size:12pt}h2{font-size:15pt}.lead,.step p{font-size:10.5pt}p{max-width:none}
   .links .paper{display:inline!important}.band{padding-block:14pt 0}.band>h2{margin-bottom:6pt}.cols{grid-template-columns:1fr 1fr;gap:20pt}#fit .cols{display:block}#skill-list>div{padding-bottom:5pt;break-inside:avoid}#skill-list h3{margin:0}#skill-list p{gap:0}.chip{border:0;padding:0;min-height:0;font-weight:400;border-radius:0}.chip:not(:last-child)::after{content:",\00a0"}
