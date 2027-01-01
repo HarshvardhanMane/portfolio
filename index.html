@@ -35,8 +35,13 @@
   <section class="step hero" id="top"><div>
     <p class="lead" data-i="lead">I build software that helps devices understand what they see.</p>
     <p data-i="intro">I’m studying for a master’s in Internet of Things in Zwickau, Germany, after two internships in machine learning and computer vision. I’m looking for an internship.</p>
-    <p class="actions"><button class="main ask-open" data-i="askMe">Ask my AI</button><button class="print" data-i="resume">Save resume as PDF</button><button class="hand-start" data-i="handStart">Use your hand</button></p>
-    <p class="hint" data-i="hint">Scroll to take the camera apart. Each part is a project.</p>
+    <div id="start" role="group" aria-labelledby="start-title">
+      <p id="start-title" data-i="startTitle">How do you want to explore?</p>
+      <button class="main" id="tour-start"><b data-i="startTour">Take the tour</b><span data-i="startTourNote">About a minute</span></button>
+      <button class="hand-start"><b data-i="handStart">Use your hand</b><span data-i="startHandNote">With your camera</span></button>
+      <button id="self-start"><b data-i="startSelf">Look around</b><span data-i="startSelfNote">At your own pace</span></button>
+      <button class="print" data-i="resume">Save resume as PDF</button>
+    </div>
   </div></section>
   <div id="projects"></div>
   <section class="step" id="play"><div>
@@ -110,6 +115,12 @@
   <video id="video" muted playsinline aria-hidden="true"></video>
 </aside>
 <div id="hand-cursor" aria-hidden="true" hidden><i></i><b id="hand-label"></b></div>
+<section id="tour" data-label="tourLabel" aria-label="Guided tour" hidden>
+  <div id="tour-bars" aria-hidden="true"></div>
+  <p id="tour-text" aria-live="polite"></p>
+  <div id="tour-end" hidden><a class="main" id="tour-message" data-i="message">Message me on LinkedIn</a><button id="tour-again" data-i="tourAgain">Play again</button></div>
+  <div id="tour-tools"><button id="tour-back" data-label="tourBack" aria-label="Previous stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><button id="tour-play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor"/></svg></button><button id="tour-next" data-label="tourNext" aria-label="Next stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><button id="tour-voice" aria-pressed="false" data-i="tourVoice">Read aloud</button><button id="tour-stop" data-i="tourStop">End tour</button></div>
+</section>
 <div id="toast" role="status"></div>
 <noscript><p class="band">This page needs JavaScript. My profile is also on <a href="https://huggingface.co/HrshvrdhnM2323">Hugging Face</a> and <a href="https://github.com/HarshvardhanMane">GitHub</a>.</p></noscript>
 <script type="module" src="app.js"></script>

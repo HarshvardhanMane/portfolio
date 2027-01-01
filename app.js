@@ -3,6 +3,7 @@ import { projectsDe, jobsDe, skillsDe, educationDe, certificatesDe, languagesDe,
 import { search, tools, parseToolCall, ruleToolCall, quote, answerMessages, toolMessages, isGrounded, findMissing, missingAnswer, askInGerman, NO_ANSWER, NO_ANSWER_DE } from './agent.js';
 import { compare, exampleAd } from './fit.js';
 import { text } from './text.js';
+import { Tour, stops, ease } from './tour.js';
 
 const $ = id => document.getElementById(id), root = document.documentElement;
 const slug = s => 'skill-' + s.toLowerCase().replace(/\W+/g, '-');
@@ -37,7 +38,7 @@ function render() {
   $('ideas').innerHTML = t().ideas.map(q => `<button type="button">${q}</button>`).join('');
   $('question').placeholder = t().placeholder;
   if (!$('log').querySelector('.me')) { $('log').replaceChildren(); add('reply', t().welcome); }
-  modelText(); themeLabel(); motionText(); handOn(!!stopHands);
+  modelText(); themeLabel(); motionText(); handOn(!!stopHands); tourText();
   if ($('result').childElementCount) showFit();
   steps = [...document.querySelectorAll('.step')]; onScroll();
 }
@@ -133,7 +134,7 @@ async function handsOn() {
       if (run !== handRun) return;
       $('hand-on').hidden = false;
       const out = touch.update(hand); if (run !== handRun) return; // the hand may just have turned this off
-      showPose(hand ? out.pose : '');
+      showPose(hand ? out.pose : ''); if (out.speed) pauseTour();
       if (!hand) return handMessage(t().handSearch);
       const playing = position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden && $('viewer').hidden;
       if (playing && ['open', 'fist', 'bunch'].includes(out.pose)) { setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 }); }
@@ -183,6 +184,67 @@ $('viewer-frame').onload = () => {
   } catch { /* not our page */ }
 };
 
+// ---------- Guided tour: the page shows itself ----------
+const tour = new Tour(stops.map(s => s[1]));
+let tourFrame = 0, tourLast = 0, slide = null, speaking = false, exampleShown = false;
+$('tour-bars').innerHTML = stops.map(() => '<i></i>').join('');
+function tourText() {
+  if ($('tour').hidden) return;
+  $('tour-text').textContent = tour.ended ? t().tourDone : t().tour[tour.i];
+  $('tour-play').setAttribute('aria-label', tour.playing ? t().tourPause : t().tourPlay);
+  $('tour-play').querySelector('path').setAttribute('d', tour.playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z');
+  $('tour-end').hidden = !tour.ended; $('tour-tools').classList.toggle('over', tour.ended);
+}
+// Spoken only if the visitor asks, with a voice on the device where there is one.
+function say() {
+  if (!self.speechSynthesis) return; speechSynthesis.cancel(); speaking = false;
+  if ($('tour-voice').getAttribute('aria-pressed') !== 'true' || !tour.playing) return;
+  const u = new SpeechSynthesisUtterance(t().tour[tour.i]), fits = speechSynthesis.getVoices().filter(v => v.lang.startsWith(lang));
+  u.lang = lang === 'de' ? 'de-DE' : 'en-US'; u.voice = fits.find(v => v.localService) ?? fits[0] ?? null;
+  speaking = true; u.onend = u.onerror = () => { speaking = false; }; speechSynthesis.speak(u);
+}
+function visit() {
+  const [id] = stops[tour.i], el = $(id), step = el.classList.contains('step');
+  if (id === 'fit' && !$('ad').value) { $('example').click(); exampleShown = true; }
+  const to = Math.min(el.getBoundingClientRect().top + scrollY - (step ? 0 : el.classList.contains('band') ? 60 : 84), root.scrollHeight - innerHeight);
+  // Land a little inside a project, so its part of the camera is fully in focus.
+  slide = { from: scrollY, to: to + (step && id !== 'top' ? 2 : 0), at: 0, ms: reduced ? 1 : Math.min(2200, 900 + Math.abs(to - scrollY) * 0.55) };
+  tourText(); say();
+}
+function tourLoop(ms) {
+  if ($('tour').hidden) return;
+  tourFrame = requestAnimationFrame(tourLoop); const dt = Math.min(100, ms - tourLast); tourLast = ms;
+  if (slide && tour.playing) { slide.at = Math.min(slide.ms, slide.at + dt); scrollTo({ top: slide.from + (slide.to - slide.from) * ease(slide.at / slide.ms), behavior: 'instant' }); if (slide.at === slide.ms) slide = null; }
+  const what = tour.tick(dt, speaking);
+  if (what === 'stop') visit(); else if (what === 'end') { tourText(); $('tour-message').focus({ preventScroll: true }); }
+  tour.bars.forEach((v, i) => { $('tour-bars').children[i].style.setProperty('--v', v); });
+}
+function startTour() {
+  if (!panel.hidden) closeAgent(); if (!$('viewer').hidden) closeViewer();
+  $('tour').hidden = false; root.classList.add('touring'); tour.go(0); tour.playing = true; visit();
+  cancelAnimationFrame(tourFrame); tourLast = performance.now(); tourFrame = requestAnimationFrame(tourLoop); $('tour-play').focus({ preventScroll: true });
+}
+function pauseTour() { if (!tour.playing || $('tour').hidden) return; tour.playing = false; self.speechSynthesis?.cancel(); speaking = false; tourText(); }
+function playTour() { if (tour.ended) tour.go(0); tour.playing = true; visit(); }
+function endTour() {
+  const top = scrollY, near = [...steps, ...document.querySelectorAll('.band')].findLast(e => e.getBoundingClientRect().top < innerHeight * 0.4), offset = near?.getBoundingClientRect().top;
+  tour.playing = false; self.speechSynthesis?.cancel(); speaking = false; slide = null; $('tour').hidden = true; root.classList.remove('touring');
+  if (exampleShown) { exampleShown = false; if ($('ad').value === exampleAd[lang]) { $('ad').value = ''; $('result').replaceChildren(); $('skill-list').classList.remove('checked'); } }
+  if (near) scrollTo({ top: top + near.getBoundingClientRect().top - offset, behavior: 'instant' }); // stay where the visitor was
+}
+function jump(by) { tour.go(tour.i + by); if (!tour.playing) tour.playing = true; visit(); }
+$('tour-start').onclick = $('tour-again').onclick = startTour;
+$('tour-play').onclick = () => (tour.playing ? pauseTour() : playTour());
+$('tour-back').onclick = () => jump(-1); $('tour-next').onclick = () => jump(1); $('tour-stop').onclick = endTour;
+$('tour-voice').hidden = !self.speechSynthesis;
+$('tour-voice').onclick = () => { $('tour-voice').setAttribute('aria-pressed', $('tour-voice').getAttribute('aria-pressed') !== 'true'); say(); };
+$('self-start').onclick = () => $('coach').scrollIntoView();
+// The visitor always wins: scrolling, touching or using the keyboard to move pauses the tour.
+for (const n of ['wheel', 'touchmove']) addEventListener(n, pauseTour, { passive: true });
+addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) pauseTour(); });
+document.addEventListener('click', e => { if (e.target.closest('#nav a,#parts a,.ask-open')) endTour(); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseTour(); });
+
 // ---------- Theme, language, motion ----------
 const isDark = () => root.dataset.theme === 'dark';
 if (!root.dataset.theme) root.dataset.theme = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
@@ -202,7 +264,7 @@ $('nav').onclick = () => { $('nav').classList.remove('on'); $('menu').setAttribu
 
 // ---------- Contact ----------
 for (const k of ['linkedin', 'huggingface', 'github']) $(k).href = profile[k];
-$('linkedin-paper').href = profile.linkedin;
+$('linkedin-paper').href = $('tour-message').href = profile.linkedin;
 let toastTimer; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 2600); };
 $('copy').onclick = () => navigator.clipboard.writeText(profile.linkedin).then(() => toast(t().copied), () => toast(profile.linkedin));
 const tick = () => { $('clock').textContent = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin', hour12: false }).format(new Date()); }; tick(); setInterval(tick, 5000);
@@ -263,6 +325,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape' && $('hand-ask').open) return;
   else if (e.key === 'Escape' && !$('viewer').hidden) closeViewer();
   else if (e.key === 'Escape' && !panel.hidden) closeAgent();
+  else if (e.key === 'Escape' && !$('tour').hidden) endTour();
   else if (e.key === 'Escape' && stopHands) handsOff();
 });
 function reveal(id) {
@@ -328,4 +391,5 @@ $('ask').onsubmit = e => { e.preventDefault(); if (busy) return; const q = $('qu
 $('ideas').onclick = e => { if (e.target.matches('button')) ask(e.target.textContent); };
 
 render();
-if (location.hash.length > 1) $(location.hash.slice(1))?.scrollIntoView();
+if (location.hash === '#tour') startTour(); // a link that plays the tour, for emails and applications
+else if (location.hash.length > 1) $(location.hash.slice(1))?.scrollIntoView();

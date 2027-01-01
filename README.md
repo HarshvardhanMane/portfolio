@@ -14,6 +14,7 @@ A 3D camera comes apart as you scroll. Each part is a project. There is no serve
 | Feature | How it works |
 | --- | --- |
 | 3D camera | Drawn in code with Three.js, no model files. It rests when off screen |
+| Guided tour | The page shows itself in about a minute, with captions and optional voice. Add `#tour` to the address to start it straight away |
 | Hand control | The webcam turns one hand into a touchscreen for the whole page (below) |
 | AI agent | Answers questions and moves the page (below) |
 | Job ad check | Finds known skills in an ad by keyword, and names the ones the resume lacks |
@@ -77,6 +78,7 @@ Open http://localhost:8000. Run the tests with `npm test` (Node 22, nothing to i
 | `hands.js`, `gestures.js`, `touchless.js` | Hand tracking, gestures, and using the page with them |
 | `agent.js`, `worker.js` | Agent logic, and the models it runs |
 | `fit.js` | Job ad check |
+| `tour.js` | Tour stops and timing. Captions are in `text.js` |
 | `app.js` | Page |
 
 ## Publish
