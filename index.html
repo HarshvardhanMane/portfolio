@@ -15,7 +15,6 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body class="asleep">
-<div id="room" aria-hidden="true"></div><div id="wipe" aria-hidden="true"></div>
 <canvas id="stage" aria-hidden="true"></canvas>
 <svg id="bones" aria-hidden="true"><polyline/><circle r="7"/><circle r="7"/><circle r="7"/><circle r="7"/></svg>
 <div id="found" aria-hidden="true"><b data-i="faceFound">Face found</b></div>
@@ -55,8 +54,8 @@
   <video id="video" muted playsinline aria-hidden="true"></video>
 </aside>
 <div id="cursor-ring" aria-hidden="true"></div><div id="cursor-dot" aria-hidden="true"></div><div id="cursor-label" aria-hidden="true"><b></b></div>
-<div id="hand-cursor" aria-hidden="true" hidden><i></i><b id="hand-label"></b></div>
-<noscript><style>body{overflow:auto!important;background:#fff;color:#1c1016}section{position:static!important;visibility:visible!important;width:auto!important;padding:20px}section>*{opacity:1!important;transform:none!important}#wake,#prompt,#steps,#stage,#room,#wipe{display:none!important}.asleep main,.asleep header{opacity:1!important}</style></noscript>
+<div id="hand-frame" aria-hidden="true" hidden></div><div id="hand-dot" aria-hidden="true" hidden></div>
+<noscript><style>body{overflow:auto!important;background:#fff;color:#1c1016}section{position:static!important;visibility:visible!important;width:auto!important;padding:20px}section>*{opacity:1!important;transform:none!important}#wake,#prompt,#steps,#stage{display:none!important}.asleep main,.asleep header{opacity:1!important}</style></noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

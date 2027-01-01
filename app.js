@@ -10,7 +10,7 @@ import { compare, exampleAd } from './fit.js';
 const $ = id => document.getElementById(id), root = document.documentElement, body = document.body;
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches, small = () => innerWidth <= 940;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-let last = [0, 0], now = 0, asleep = true, busyUntil = 0, fuzzy = null, mouse = null;
+let visit = 0, last = [0, 0], now = 0, asleep = true, busyUntil = 0, fuzzy = null, mouse = null;
 
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 let lang = store('lang') || (navigator.language?.startsWith('de') ? 'de' : 'en');
@@ -54,30 +54,32 @@ function say(lines, { sources = [], wide = false, stays = false } = {}) {
 
 // ---------- Scenes: one step at a time, never a long page ----------
 function show(i, { talk = true } = {}) {
-  i = Math.max(0, Math.min(scenes.length - 1, i)); const s = scenes[i], from = scenes[now]; now = i;
-  for (const o of scenes) { $(o.id).classList.toggle('on', o === s); body.classList.toggle(`at-${o.id}`, o === s); } $(s.id).scrollTop = 0;
+  i = Math.max(0, Math.min(scenes.length - 1, i)); const s = scenes[i], old = $(scenes[now].id), moved = i !== now || !old.classList.contains('on'), way = i >= now ? 1 : -1; now = i; const mine = ++visit;
+  // The old words leave first, then the new ones arrive as Fuzzy lands.
+  for (const o of scenes) body.classList.toggle(`at-${o.id}`, o === s && !moved); body.style.setProperty('--way', way);
+  if (moved) {
+    const wait = fuzzy && !still && old.classList.contains('on') ? 620 : 0; old.classList.remove('on'); if (wait) { old.classList.add('leaving'); setTimeout(() => old.classList.remove('leaving'), 480); }
+    setTimeout(() => { if (mine !== visit) return; const e = $(s.id); e.classList.remove('leaving'); e.scrollTop = 0; e.classList.add('on'); }, wait); setTimeout(() => { if (mine === visit) body.classList.add(`at-${s.id}`); }, wait * 2);
+  }
   [...$('nav').children].forEach((a, k) => (k + 1 === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   $('next-name').textContent = scenes[i + 1] ? navOf(scenes[i + 1]) : t().again; $('back').style.visibility = i ? '' : 'hidden';
   if (location.hash.slice(1) !== s.id) history.replaceState(null, '', `#${s.id}`);
   for (const ms of [60, 700, 1500]) setTimeout(() => mouse?.refresh(), ms); // the buttons under the mouse have changed
   if (!fuzzy) return;
-  const place = spot(s); fuzzy.go({ ...place, lit: 1, lids: 0.06 }); fuzzy.act(s.act); fuzzy.use(...(s.use ?? [])); fuzzy.colors(s.rim, s.side === 'left' ? -0.7 : 0.7); fuzzy.hit([]); fuzzy.look(s.act === 'movie' ? [-4, 1.4, 7] : null);
-  // The new color spreads from where he stands.
-  const [x, y] = fuzzy.at(), wipe = $('wipe'), paint = `radial-gradient(90% 75% at ${small() ? 50 : s.side === 'left' ? 72 : 28}% 62%,color-mix(in oklab,${s.room},#fff 15%),${s.room} 68%)`;
-  wipe.style.background = paint; wipe.getAnimations().forEach(a => a.cancel());
-  const a = wipe.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(innerWidth, innerHeight)}px at ${x}px ${y}px)`] }, { duration: still ? 1 : 950, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
-  a.onfinish = () => { $('room').style.background = paint; a.cancel(); };
-  root.style.setProperty('--ink', s.ink); root.style.setProperty('--room', s.room);
-  if (talk) { clearTimeout(quiet); clearTimeout(typing); $('bubble').classList.remove('on'); typing = setTimeout(() => say(linesOf(s)), 1000); }
+  fuzzy.go({ lit: 1, lids: 0.06 }); if (moved) fuzzy.leap(spot(s)); else fuzzy.go(spot(s)); fuzzy.hit([]); fuzzy.use(); fuzzy.look(null); fuzzy.act('fly'); fuzzy.colors(s.rim, s.side === 'left' ? -0.7 : 0.7);
+  fuzzy.world(s.sky, s.net, small() ? 0 : s.side === 'left' ? 1 : -1, way, s.planet, still);
+  setTimeout(() => { if (mine !== visit) return; fuzzy.act(s.act); fuzzy.use(...(s.use ?? [])); fuzzy.look(s.act === 'movie' ? [-4, 1.4, 7] : null); }, moved && !still ? 950 : 0);
+  root.style.setProperty('--room', s.room);
+  if (talk) { clearTimeout(quiet); clearTimeout(typing); $('bubble').classList.remove('on'); typing = setTimeout(() => say(linesOf(s)), 1500); }
 }
 const go = id => { endTour(); show(scenes.findIndex(s => s.id === id)); };
-function step(by) { endTour(); if (performance.now() < busyUntil) return; busyUntil = performance.now() + 850; show(by > 0 && now === scenes.length - 1 ? 0 : now + by); }
+function step(by) { endTour(); if (performance.now() < busyUntil) return; busyUntil = performance.now() + 1150; show(by > 0 && now === scenes.length - 1 ? 0 : now + by); }
 
 function wake() {
   if (!asleep) return; asleep = false; body.classList.remove('asleep'); fuzzy.poke(); fuzzy.act('cheer'); fuzzy.go({ lids: 0, lit: 1 });
   setTimeout(() => (location.hash === '#tour' ? startTour() : show(Math.max(0, scenes.findIndex(s => s.id === location.hash.slice(1))))), still ? 0 : 900);
 }
-if (fuzzy) { fuzzy.jump({ x: 0, y: small() ? -0.9 : -1.3, size: small() ? 0.85 : 1.15, lit: 0.16, lids: 1, squat: 0.92 }); fuzzy.act('sleep'); fuzzy.colors('#ffd9a8', -0.9); }
+if (fuzzy) { fuzzy.jump({ x: 0, y: small() ? -0.9 : -1.3, size: small() ? 0.85 : 1.15, lit: 0.16, lids: 1, squat: 0.92 }); fuzzy.act('sleep'); fuzzy.colors('#ffd9a8', -0.9); fuzzy.dim(0.16); }
 
 // ---------- Tour: Fuzzy goes through the scenes by himself, until the visitor does something ----------
 let tourTimer = 0, touring = false;
@@ -113,7 +115,7 @@ let asking = 0;
 async function ask(question, byTour = false) {
   question = question.trim(); if (!question) return; if (asleep) wake(); if (!byTour) endTour(); const mine = ++asking, de = german();
   // He answers beside his facts, so you can see where the answer comes from.
-  const here = scenes[now].id === 'agent', arrive = new Promise(ok => setTimeout(ok, here ? 250 : 900)); if (!here) show(1, { talk: false });
+  const here = scenes[now].id === 'agent', arrive = new Promise(ok => setTimeout(ok, here ? 250 : 1350)); if (!here) show(1, { talk: false });
   let query = question, call, missing, hits, answer, note = '';
   if (de) ({ english: query, call, missing } = askInGerman(question)); else { call = ruleToolCall(question); missing = findMissing(question); }
   try {
@@ -203,7 +205,10 @@ $('viewer-frame').onload = () => { try { const d = $('viewer-frame').contentDocu
 let stopHands = null, handRun = 0, resumeHands = false, agreed = false;
 const handMessage = m => { if ($('hand-status').textContent !== m) $('hand-status').textContent = m; }, handOn = on => { $('hand-nav').setAttribute('aria-pressed', on); root.classList.toggle('hands', on); if (!asleep && fuzzy) fuzzy.go(spot(scenes[now])); };
 const showPose = pose => { for (const li of $('hand-guide').children) li.classList.toggle('now', li.dataset.pose === pose); };
-function handsOff() { handRun++; stopHands?.(); stopHands = null; $('hand-panel').hidden = true; handOn(false); }
+// While a hand is in use there's no cursor at all. Touching the mouse brings it back.
+let mouseAt = 0; const handSeen = on => { const hide = on && performance.now() - mouseAt > 900; if (root.classList.contains('by-hand-only') !== hide) { root.classList.toggle('by-hand-only', hide); mouse.enable(!hide && fine.matches && !still); } };
+addEventListener('pointermove', e => { if (e.isTrusted && e.pointerType === 'mouse' && (e.movementX || e.movementY)) { mouseAt = performance.now(); if (root.classList.contains('by-hand-only')) handSeen(false); } }, { passive: true });
+function handsOff() { handSeen(false); handRun++; stopHands?.(); stopHands = null; $('hand-panel').hidden = true; handOn(false); }
 async function handsOn() {
   const mine = ++handRun; let touch, stop; if (asleep) wake();
   $('hand-panel').hidden = false; $('hand-blocked').hidden = $('hand-on').hidden = true; $('hand-guide').hidden = false; showPose(''); handOn(true); handMessage(t().handLoading);
@@ -211,13 +216,13 @@ async function handsOn() {
   try {
     const [{ startHands }, { createTouchless }] = await Promise.all([import('./hands.js'), import('./touchless.js')]); if (mine !== handRun) return;
     touch = createTouchless({
-      cursor: $('hand-cursor'), label: $('hand-label'), fallback: () => null, onNothing: () => say([t().handNothing]), onStep: step, scrolls: () => !$('viewer').hidden,
+      frame: $('hand-frame'), dot: $('hand-dot'), inApp: () => !$('viewer').hidden, fallback: () => null, onNothing: () => say([t().handNothing]), onStep: step, scrolls: () => !$('viewer').hidden,
       canClose: () => !$('viewer').hidden, onClose: closeViewer, onView: openViewer, onNewTab: (url, name, opened) => { $('hand-blocked').hidden = opened; $('hand-link').href = url; $('hand-link').textContent = name; },
-      onPoint: (x, y) => fuzzy?.point(x, y, document.elementFromPoint(x, y) === $('stage')), // strokes him when it's over his fur
+      onPoint: (x, y, pose) => { if (pose === 'open') fuzzy?.point(x, y, document.elementFromPoint(x, y) === $('stage')); else fuzzy?.aim(x, y); }, // strokes his fur, and lights up the neurons around the hand
     });
     stop = await startHands($('video'), hand => {
       if (mine !== handRun) return; $('hand-on').hidden = false; const out = touch.update(hand); if (mine !== handRun) return;
-      showPose(hand ? out.pose : ''); handMessage(!hand ? t().handSearch : out.pose === 'none' ? t().handUnclear : '');
+      handSeen(!!hand); showPose(hand ? out.pose : ''); handMessage(!hand ? t().handSearch : out.pose === 'none' ? t().handUnclear : '');
     });
     if (mine !== handRun) stop();
   } catch (e) {

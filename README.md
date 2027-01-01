@@ -14,14 +14,15 @@ Fuzzy is a furry AI agent who acts out my projects in nine scenes, answers quest
 | Feature | How it works |
 | --- | --- |
 | Fuzzy | Drawn in code with Three.js, no model files. 38 see-through layers make the fur, which bends with movement and touch |
-| Scenes | One step at a time by wheel, keys, swipe, menu, hand or tour. "Read as text" shows everything as one page, which is also the PDF |
+| Space | A nebula shader, 1500 stars and a neural network of 110 neurons. Signals travel along it, and neurons light up near the pointer or hand |
+| Scenes | A flight through the network takes you to the next one. One step at a time by wheel, keys, swipe, menu, hand or tour. "Read as text" shows everything as one page, which is also the PDF |
 | AI agent | Answers from 25 facts and shows which ones he used (below) |
 | Job ad check | Finds known skills in an ad by keyword, and names the ones the resume lacks |
 | Hand control | The webcam lets a hand change scenes, press buttons and stroke the fur (below) |
 | Tour | Plays itself in a bit over a minute. Add `#tour` to the address to start it after waking him |
 | Languages | English and German |
 
-Reduced motion is supported. Without 3D, the text page opens instead.
+Slow computers get thinner fur and a softer picture. Reduced motion is supported. Without 3D, the text page opens instead.
 
 ## How the agent works
 
@@ -43,6 +44,8 @@ Until the model is loaded, and always in German, he quotes the facts. The writin
 | Fingertips together, then spread | Presses it straight away |
 | Fist, held | Closes the open window |
 
+There's no cursor while a hand is in use. Neurons glow where the hand is, and a frame around a button fills up before it's pressed. Moving the mouse brings the cursor back.
+
 MediaPipe finds 21 points on the hand. `gestures.js` names the hand's shape by comparing each finger with its own knuckle, so size and distance don't matter. The limits were chosen on one set of HaGRID photos and checked on 143 others. Where a hand was found, one finger was right in 18 of 21, two fingers in 41 of 45 and an open hand in 21 of 23.
 
 The page asks before the browser does. The video is never shown, recorded or sent, and the camera turns off while the tab is hidden.
@@ -63,6 +66,7 @@ Open http://localhost:8000. Run the tests with `npm test` (Node 22, nothing to i
 | `index.html`, `text.js` | The words in each scene, and their German versions |
 | `scenes.js` | Order, colors, actions and lines of the scenes |
 | `fuzzy.js` | Fuzzy: fur, face, limbs, props and movement |
+| `space.js` | Nebula, stars, neural network and the flight between scenes |
 | `app.js` | The page |
 | `agent.js`, `worker.js` | Agent logic, and the models it runs |
 | `fit.js` | Job ad check |
