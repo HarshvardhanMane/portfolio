@@ -31,7 +31,7 @@ export function createDevice(canvas, { still = false } = {}) {
 
   const rig = new T.Group(), parts = {}; scene.add(rig);
   // rest: place in the closed camera. out: place along the axis when apart.
-  const part = (name, rest, out) => { const g = new T.Group(); g.userData = { rest, out, lift: 0 }; rig.add(g); return (parts[name] = g); };
+  const part = (name, rest, out) => { const g = new T.Group(); g.userData = { rest, out, lift: 0, hover: 0, pull: 0 }; rig.add(g); return (parts[name] = g); };
 
   { // lens
     const g = part('coach', 0.62, 3.9);
@@ -82,6 +82,12 @@ export function createDevice(canvas, { still = false } = {}) {
   for (const g of Object.values(parts)) g.traverse(o => { if (o.isMesh) o.material = (g.userData.mats ??= new Map()).get(o.material) ?? (g.userData.mats.set(o.material, o.material.clone()), g.userData.mats.get(o.material)); });
   const base = new Map(); for (const g of Object.values(parts)) for (const m of g.userData.mats.values()) base.set(m, m.color.clone());
 
+  // Pulling a part out: `held` follows the pointer, `shown` floats in front with its project beside it.
+  let hovered = null, held = null, shown = null;
+  const ray = new T.Raycaster(), spot = new T.Vector2(), plane = new T.Plane(), home = new T.Vector3(), goal = new T.Vector3(), slip = new T.Vector3(), back = new T.Quaternion(), flat = new T.Quaternion(), tilt = new T.Quaternion().setFromEuler(new T.Euler(0.14, -0.42, 0));
+  const aim = (x, y) => { spot.set(x / w * 2 - 1, 1 - y / h * 2); ray.setFromCamera(spot, camera); return ray; };
+  const SHOW = new T.Vector3(0, 0.1, 4.2);
+
   const target = { p: 0, apart: 0, rx: 0, ry: 0, manual: false }, now = { p: 0, apart: 0, rx: 0, ry: 0 };
   let ground = new T.Color('#ffcf14'), w = 0, h = 0, wide = true, visible = true, moving = !still, dirty = true, t = 0, last = 0, onFrame;
 
@@ -93,13 +99,13 @@ export function createDevice(canvas, { still = false } = {}) {
   function pose() {
     const hero = 1 - smooth(now.p / 0.8), play = smooth(now.p - 5);
     const apart = target.manual ? now.apart : smooth((now.p - 0.1) / 0.8) * (1 - play) + play * now.apart;
-    let focus = 0;
+    let focus = shown ? parts[shown].userData.pull : 0;
     order.forEach((k, i) => { const f = smooth(1 - Math.abs(now.p - 1 - i) * 1.5) * (1 - play); parts[k].userData.lift = f; focus = Math.max(focus, f); });
     let fz = 0; order.forEach((k, i) => { fz += parts[k].userData.out * clamp(1 - Math.abs(clamp(now.p, 1, 5) - 1 - i)); });
     for (const g of Object.values(parts)) {
       const u = g.userData;
-      g.position.z = T.MathUtils.lerp(u.rest, u.out * (wide ? 0.66 : 0.6), apart); g.position.y = u.lift * 0.5 * apart; g.scale.setScalar(1 + u.lift * 0.1);
-      const fade = (1 - u.lift) * focus * 0.8; for (const m of u.mats.values()) m.color.copy(base.get(m)).lerp(ground, fade);
+      g.position.x = 0; g.position.z = T.MathUtils.lerp(u.rest, u.out * (wide ? 0.66 : 0.6), apart); g.position.y = u.lift * 0.5 * apart; g.scale.setScalar(1 + u.lift * 0.1);
+      const fade = (1 - Math.max(u.lift, u.pull)) * focus * 0.8; for (const m of u.mats.values()) m.color.copy(base.get(m)).lerp(ground, fade);
     }
     const bob = moving ? Math.sin(t * 0.9) : 0;
     rig.rotation.set(0.3 + now.rx * 0.35 + apart * 0.06 + bob * 0.02, -0.5 - apart * 0.42 + now.ry * 0.5, 0.04 * hero + bob * 0.008, 'XYZ');
@@ -108,8 +114,24 @@ export function createDevice(canvas, { still = false } = {}) {
     const v = new T.Vector3(0, 0, fz * follow).applyEuler(rig.rotation); rig.position.set(-v.x, -v.y + bob * 0.05, -v.z);
     const dist = T.MathUtils.lerp(wide ? 11.2 : 17, wide ? 13.6 : 22, apart) * (wide ? Math.max(1, 1.5 / camera.aspect) : Math.max(1, 0.52 / camera.aspect));
     camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0);
+    pullParts();
     const heroX = wide ? 0.21 : w > 560 ? 0.22 : 0.02, x = T.MathUtils.lerp(wide ? 0.198 : 0.01, heroX, hero), y = wide ? hero * 0.11 : T.MathUtils.lerp(-0.2, -0.09, hero);
     camera.setViewOffset(w, h, -x * w, -y * h, w, h);
+  }
+  // Moves pulled parts from their place in the camera to where they're held or shown, and turns them to face the visitor.
+  function pullParts() {
+    rig.updateMatrixWorld(); back.copy(rig.quaternion).invert();
+    for (const [name, g] of Object.entries(parts)) {
+      const u = g.userData; g.quaternion.identity();
+      g.scale.multiplyScalar(1 + u.hover * 0.07); for (const m of u.mats.values()) { m.emissive.copy(base.get(m)); m.emissiveIntensity = u.hover * 0.28 * (1 - u.pull); }
+      if (u.pull < 0.001) continue;
+      home.copy(g.position);
+      if (name === shown && u.spot.distanceTo(SHOW) > 0.005) { u.spot.lerp(SHOW, still ? 1 : 0.13); dirty = true; } // otherwise it eases home from where it was let go
+      goal.copy(u.spot); rig.worldToLocal(goal); g.position.lerpVectors(home, goal, u.pull);
+      const face = u.pull * (name === shown ? 1 : Math.min(1, home.distanceTo(goal) / 2.4));
+      flat.copy(back).multiply(tilt); g.quaternion.slerp(flat, face);
+      if (name === shown && moving) g.rotateZ(Math.sin(t * 0.8) * 0.03);
+    }
   }
   function frame(ms) {
     requestAnimationFrame(frame);
@@ -117,6 +139,10 @@ export function createDevice(canvas, { still = false } = {}) {
     if (!visible || !w) return;
     const k = still ? 1 : 1 - Math.exp(-dt * 7); let delta = 0;
     for (const key of ['p', 'apart', 'rx', 'ry']) { const d = target[key] - now[key]; now[key] += d * k; delta += Math.abs(d); }
+    for (const [name, g] of Object.entries(parts)) {
+      const u = g.userData;
+      for (const [key, to, rate] of [['hover', name === hovered || name === held ? 1 : 0, 12], ['pull', name === held || name === shown ? 1 : 0, name === held ? 22 : 6]]) { const d = to - u[key]; u[key] = Math.abs(d) < 0.001 ? to : u[key] + d * (still ? 1 : 1 - Math.exp(-dt * rate)); delta += Math.abs(d); }
+    }
     if (moving) t += dt;
     if (!moving && !dirty && delta < 0.0005) return;
     dirty = false; pose(); renderer.render(scene, camera); onFrame?.(api);
@@ -124,11 +150,27 @@ export function createDevice(canvas, { still = false } = {}) {
   const point = new T.Vector3();
   const api = {
     set: o => { Object.assign(target, o); }, get state() { return target; },
-    move: on => { moving = on; dirty = true; }, show: on => { visible = on; dirty = true; },
+    move: on => { moving = on; dirty = true; }, visible: on => { visible = on; dirty = true; },
     colors(bg, body, pcb) { ground = new T.Color(bg); for (const [m, c] of base) if (m.name) c.set(m.name === 'shell' ? body : pcb); dirty = true; },
     // Screen position of a part's top edge, for its label.
     top(name) { parts[name].getWorldPosition(point); point.add(new T.Vector3(0, 1.32, 0).applyEuler(rig.rotation)); point.project(camera); return [(point.x + 1) / 2 * w, (1 - point.y) / 2 * h]; },
-    focus: () => order.map(k => [k, parts[k].userData.lift]).sort((a, b) => b[1] - a[1])[0],
+    // x and y are pixels inside the canvas. The covers aren't projects, so they let the pointer through to the part behind.
+    partAt(x, y) { for (const hit of aim(x, y).intersectObject(rig, true)) { let o = hit.object; while (o.parent !== rig) o = o.parent; const name = order.find(k => parts[k] === o); if (name) return name; } return null; },
+    hover(name) { if (hovered !== name) { hovered = name; dirty = true; } },
+    grab(name, x, y) {
+      const g = parts[name], u = g.userData; if (shown && shown !== name) shown = null;
+      g.getWorldPosition(point); u.spot = point.clone(); u.start = point.clone(); plane.set(new T.Vector3(0, 0, 1), -point.z);
+      aim(x, y).ray.intersectPlane(plane, goal) ? slip.subVectors(point, goal) : slip.set(0, 0, 0); u.pull = 1; held = name; if (shown === name) shown = null; dirty = true;
+    },
+    // Returns how far the part is from where it was grabbed. 1 is about the width of the lens hole.
+    drag(x, y) {
+      if (!held) return 0; const u = parts[held].userData; if (!aim(x, y).ray.intersectPlane(plane, goal)) return 0;
+      u.spot.addVectors(goal, slip); dirty = true; const far = u.spot.distanceTo(u.start);
+      u.spot.lerp(camera.position, Math.min(0.3, far * 0.22)); return far; // towards the visitor, so it clears the front cover but stays under the pointer
+    },
+    drop() { held = null; dirty = true; },
+    show(name) { shown = name; if (name) { const g = parts[name]; if (g.userData.pull < 0.05) g.userData.spot = SHOW.clone(); } dirty = true; },
+    focus: () => (shown ? [shown, 0] : hovered && !held ? [hovered, parts[hovered].userData.hover] : null) ?? order.map(k => [k, parts[k].userData.lift]).sort((a, b) => b[1] - a[1])[0],
     onFrame: f => { onFrame = f; },
   };
   new ResizeObserver(size).observe(canvas); size(); requestAnimationFrame(frame);

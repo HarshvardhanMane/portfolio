@@ -14,6 +14,7 @@ A 3D camera comes apart as you scroll. Each part is a project. There is no serve
 | Feature | How it works |
 | --- | --- |
 | 3D camera | Drawn in code with Three.js, no model files. It rests when off screen |
+| Grab a part | Pull a part out of the 3D camera with a mouse, finger, hand or the buttons, and its project opens |
 | Guided tour | The page shows itself in about a minute, with captions and optional voice. Add `#tour` to the address to start it straight away |
 | Hand control | The webcam turns one hand into a touchscreen for the whole page (below) |
 | AI agent | Answers questions and moves the page (below) |
@@ -33,7 +34,8 @@ Dark colors, a pause button and the system's reduced-motion setting are supporte
 | Open hand | Moves the cursor. Hold still and the ring fills, then it opens |
 | Fingertips together, then spread | Opens it straight away |
 | Fist, held | Closes the open window |
-| Open hand or fist, at the 3D camera | Opens or closes it |
+| Close the hand on a camera part, pull, then open | Pulls the part out and opens its project |
+| Open hand or fist beside the camera | Spreads or closes it |
 
 MediaPipe finds 21 points on the hand. `gestures.js` names the hand's shape by comparing each finger with its own knuckle, so size and distance don't matter. The limits were chosen on one set of HaGRID photos and checked on 143 others. Where a hand was found, one finger was right in 18 of 21, two fingers in 41 of 45 and an open hand in 21 of 23. One and two fingers were never mixed up.
 

@@ -44,13 +44,13 @@
     </div>
   </div></section>
   <div id="projects"></div>
-  <section class="step" id="play"><div>
+  <section class="step" id="play"><article id="pulled" aria-live="polite" hidden></article><div>
     <h2 data-i="playTitle">Now you take it apart</h2>
-    <p data-i="playText">Drag the camera to turn it. Pull the slider to open it, or use your hand: open it to spread the parts, make a fist to close them.</p>
+    <p data-i="playText">Grab a part and pull it out to open its project. Drag the space around it to turn the camera.</p>
+    <div id="grab-list" role="group" data-label="grabLabel" aria-label="Pull out a part"></div>
     <label for="apart" data-i="apart">Open the camera</label>
     <input type="range" id="apart" min="0" max="100" value="55">
     <button class="main" id="hand" data-i="handOn">Use my hand</button>
-    <p class="hint" data-i="handNote">Needs your webcam and a 17 MB download. The video stays on your device.</p>
   </div></section>
 </div>
 

@@ -29,6 +29,7 @@ function render() {
   $('projects').innerHTML = list.map(p => `<section class="step" id="${p.id}"><div><h2>${p.title}</h2><p class="when">${p.when}</p><p>${p.text}</p>
     ${p.id === 'agent' ? `<ol>${pipeline[lang].map(s => `<li>${s}</li>`).join('')}</ol>` : ''}<p class="tags">${p.tags.join(', ')}</p>${p.link ? `<a href="${p.link}">${p.linkText}</a>` : ''}</div></section>`).join('');
   $('parts').innerHTML = list.map(p => `<a href="#${p.id}" aria-label="${p.part}: ${p.title}"><span>${p.part}</span></a>`).join('');
+  $('grab-list').innerHTML = list.map(p => `<button type="button" data-part="${p.id}" aria-pressed="false">${p.part}</button>`).join(''); drawPulled();
   $('job-list').innerHTML = jobs.map(j => local(j, jobsDe)).map(j => `<article id="${j.id}"><div><h3>${j.role}</h3><p>${j.org}</p><p class="when">${j.when}</p></div><ul>${j.points.map(p => `<li>${p}</li>`).join('')}</ul></article>`).join('');
   $('skill-list').innerHTML = Object.entries(skills).map(([g, s]) => `<div id="${slug(g)}"><h3>${de ? skillsDe[g] : g}</h3><p>${s.map(x => `<span class="chip">${x}</span>`).join('')}</p></div>`).join('');
   $('education-list').innerHTML = education.map(e => local(e, educationDe)).map(e => `<article id="${e.id}"><div><h3>${e.title}</h3><p>${e.org}</p><p class="when">${e.when}</p></div><p>${e.text}</p></article>`).join('');
@@ -77,6 +78,7 @@ function onScroll() {
   document.querySelector('header').classList.toggle('solid', scrollY > end - 64);
   $('parts').classList.toggle('on', p > 0.6 && p < 5.5);
   [...$('parts').children].forEach((a, i) => (Math.round(p) === i + 1 ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  if (p < 5.3) { if (carrying) letGo(false); if (pulled) putBack(); device?.hover(null); }
   device?.set({ p, apart: openHand }); if (p < 5.4 && device) device.set({ rx: 0, ry: look });
 }
 let look = 0;
@@ -95,19 +97,55 @@ import('./device.js').then(({ createDevice }) => {
     const [id, strength] = d.focus(), tag = $('tag');
     tag.style.opacity = strength > 0.6 ? (strength - 0.6) * 2.5 : 0;
     if (strength <= 0.6) return;
-    const name = local(projects.find(p => p.id === id), projectsDe).part; if (tag.textContent !== name) tag.textContent = name;
+    const info = partInfo(id), name = position() > 5.6 ? `${info.part}: ${info.title}` : info.part; if (tag.textContent !== name) tag.textContent = name;
     const [x, y] = d.top(id); tag.style.transform = `translate(${x}px,${Math.max(y, innerWidth < 860 ? 150 : 108)}px) translate(-50%,-120%)`;
   });
-  new IntersectionObserver(([e]) => device.show(e.isIntersecting)).observe($('stage'));
+  new IntersectionObserver(([e]) => device.visible(e.isIntersecting)).observe($('stage'));
   root.dataset.device = 'on';
 }).catch(e => { console.warn('3D view unavailable:', e); });
 
 const setApart = v => { openHand = v; $('apart').value = Math.round(v * 100); device?.set({ apart: v }); };
 $('apart').oninput = e => setApart(e.target.value / 100);
-let grab = null;
-$('play').onpointerdown = e => { if (e.target !== $('play')) return; grab = [e.clientX, e.clientY, device?.state.rx || 0, device?.state.ry || 0]; $('play').classList.add('drag'); };
-addEventListener('pointermove', e => { if (grab) device?.set({ ry: grab[3] + (e.clientX - grab[0]) / 130, rx: Math.max(-3, Math.min(3, grab[2] + (e.clientY - grab[1]) / 130)) }); });
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { grab = null; $('play').classList.remove('drag'); });
+// ---------- Parts: grab one, pull it out, and its project opens ----------
+let pulled = null, grab = null, carrying = null;
+const FAR = 1.1; // how far a part must be pulled before it stays out
+const partInfo = id => local(projects.find(p => p.id === id), projectsDe);
+const inPlay = () => position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden && $('viewer').hidden;
+const onCanvas = (x, y) => { const r = $('device').getBoundingClientRect(); return [x - r.left, y - r.top]; };
+const partUnder = (x, y) => (device && inPlay() && !document.elementFromPoint(x, y)?.closest('#play>*,header,#dock,#hand-panel,#tour,dialog') ? device.partAt(...onCanvas(x, y)) : null);
+function drawPulled() {
+  for (const b of $('grab-list').children) b.setAttribute('aria-pressed', b.dataset.part === pulled);
+  $('pulled').hidden = !pulled; $('play').classList.toggle('has-part', !!pulled); if (!pulled) return;
+  const p = partInfo(pulled);
+  $('pulled').innerHTML = `<p class="part-name">${p.part}</p><h2>${p.title}</h2><p class="when">${p.when}</p><p>${p.text}</p>${p.id === 'agent' ? `<ol>${pipeline[lang].map(s => `<li>${s}</li>`).join('')}</ol>` : ''}<p class="tags">${p.tags.join(', ')}</p><p class="actions">${p.link ? `<a class="main" href="${p.link}">${p.linkText}</a>` : ''}<button id="put-back">${t().putBack}</button></p>`;
+  $('put-back').onclick = putBack;
+}
+function pullOut(id) { if (openHand < 0.5) setApart(0.55); pulled = id; device?.hover(null); device?.show(id); drawPulled(); }
+function putBack() { const id = pulled; pulled = null; device?.show(null); drawPulled(); if (id && document.activeElement === document.body) $('grab-list').querySelector(`[data-part="${id}"]`)?.focus({ preventScroll: true }); }
+function takePart(id, x, y) { carrying = { id, far: 0 }; if (pulled) { pulled = null; drawPulled(); } device.grab(id, ...onCanvas(x, y)); $('play').classList.add('drag'); }
+function carry(x, y) { if (carrying) carrying.far = device.drag(...onCanvas(x, y)); }
+function letGo(keep) { if (!carrying) return; const { id, far } = carrying; carrying = null; device.drop(); $('play').classList.remove('drag'); if (keep && far > FAR) pullOut(id); else { device.show(null); device.hover(null); } }
+$('grab-list').onclick = e => { const id = e.target.dataset.part; if (id) (id === pulled ? putBack() : pullOut(id)); };
+
+$('play').onpointerdown = e => {
+  if (e.target !== $('play') || e.button) return;
+  const id = partUnder(e.clientX, e.clientY); grab = [e.clientX, e.clientY, device?.state.rx || 0, device?.state.ry || 0, id]; $('play').classList.add('drag');
+  try { $('play').setPointerCapture(e.pointerId); } catch { /* a hand has no pointer to capture */ }
+  if (id) takePart(id, e.clientX, e.clientY);
+};
+// On a touchscreen, starting on a part moves the part. Starting anywhere else still scrolls.
+$('play').addEventListener('touchstart', e => { const f = e.touches[0]; if (e.target === $('play') && partUnder(f.clientX, f.clientY)) e.preventDefault(); }, { passive: false });
+addEventListener('pointermove', e => {
+  if (grab?.[4]) return carry(e.clientX, e.clientY);
+  if (grab) return device?.set({ ry: grab[3] + (e.clientX - grab[0]) / 130, rx: Math.max(-3, Math.min(3, grab[2] + (e.clientY - grab[1]) / 130)) });
+  if (e.isTrusted && e.pointerType !== 'touch' && device) { const id = e.target === $('play') ? partUnder(e.clientX, e.clientY) : null; device.hover(id); $('play').classList.toggle('on-part', !!id); }
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => {
+  if (!grab) return; const [x, y, , , id] = grab; grab = null; $('play').classList.remove('drag');
+  if (!id) return;
+  const click = n === 'pointerup' && Math.hypot(e.clientX - x, e.clientY - y) < 7; // a click pulls it out too
+  letGo(n === 'pointerup'); if (click) pullOut(id);
+});
 
 // ---------- Hand control: the whole page can be used without touching anything ----------
 let stopHands = null, handRun = 0, resumeHands = false, agreed = false;
@@ -126,7 +164,8 @@ async function handsOn() {
     if (run !== handRun) return;
     touch = createTouchless({
       cursor: $('hand-cursor'), label: $('hand-label'), fallback: () => (panel.hidden && $('viewer').hidden ? projectLink() : null), onNothing: () => toast(t().handNothing),
-      canClose: () => !$('viewer').hidden || !panel.hidden, onClose: () => ($('viewer').hidden ? closeAgent() : closeViewer()), onView: openViewer,
+      part: { at: partUnder, name: id => `${partInfo(id).part}: ${partInfo(id).title}`, hover: id => device?.hover(id), grab: takePart, drag: carry, drop: letGo, open: pullOut },
+      canClose: () => !$('viewer').hidden || !panel.hidden || !!pulled, onClose: () => (!$('viewer').hidden ? closeViewer() : !panel.hidden ? closeAgent() : putBack()), onView: openViewer,
       onNewTab: (url, name, opened) => { $('hand-blocked').hidden = opened; $('hand-link').href = url; $('hand-link').textContent = name; },
       onPoint: (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' })), // the name and camera follow, as with a mouse
     });
@@ -136,9 +175,11 @@ async function handsOn() {
       const out = touch.update(hand); if (run !== handRun) return; // the hand may just have turned this off
       showPose(hand ? out.pose : ''); if (out.speed) pauseTour();
       if (!hand) return handMessage(t().handSearch);
-      const playing = position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden && $('viewer').hidden;
-      if (playing && ['open', 'fist', 'bunch'].includes(out.pose)) { setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 }); }
-      handMessage(playing && ['open', 'fist'].includes(out.pose) ? t().handSeen(Math.round(hand.open * 10) * 10) : out.pose === 'none' ? t().handUnclear : '');
+      // At the 3D camera, an open hand spreads the parts and a fist beside them closes it again.
+      if (inPlay() && !carrying && !pulled) {
+        if (out.pose === 'open' && hand.open > openHand) setApart(openHand + (hand.open - openHand) * 0.2); else if (out.pose === 'fist') setApart(openHand * 0.88);
+      }
+      handMessage(carrying ? t().grabbed : inPlay() && !pulled && out.pose === 'open' ? t().handGrab : out.pose === 'none' ? t().handUnclear : '');
     });
     if (run !== handRun) stop();
   } catch (e) {
@@ -325,6 +366,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape' && $('hand-ask').open) return;
   else if (e.key === 'Escape' && !$('viewer').hidden) closeViewer();
   else if (e.key === 'Escape' && !panel.hidden) closeAgent();
+  else if (e.key === 'Escape' && pulled) putBack();
   else if (e.key === 'Escape' && !$('tour').hidden) endTour();
   else if (e.key === 'Escape' && stopHands) handsOff();
 });

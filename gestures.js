@@ -62,7 +62,7 @@ export class Commands {
       this.now = shape;
     }
     if (this.now === 'bunch' && this.bunch) this.bunch.ms = ms;
-    return { x: this.x, y: this.y, pose: this.now, speed: this.speed(ms, view), open };
+    return { x: this.x, y: this.y, pose: this.now, speed: this.speed(ms, view), open, aim: this.trail[0] };
   }
   speed(ms, view) { return this.go * view.h * (SLOW + (FAST - SLOW) * clamp((ms - this.went) / RAMP, 0, 1)); }
 }
