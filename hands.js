@@ -1,4 +1,4 @@
-// Hand control for the 3D device. Loaded only after the visitor turns it on; video never leaves the page.
+// Hand tracking for the page and the 3D camera. Loaded only after the visitor turns it on; video never leaves the page.
 import { FilesetResolver, HandLandmarker } from './vendor/vision_bundle.mjs';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) || 0);
@@ -25,8 +25,8 @@ export async function startHands(video, onHand) {
     const start = performance.now();
     if (video.currentTime !== time && video.readyState >= 2 && start >= next) {
       time = video.currentTime;
-      const hand = tracker.detectForVideo(video, performance.now()).landmarks[0];
-      onHand(hand ? { open: openness(hand), x: 0.5 - hand[9].x, y: hand[9].y - 0.5, points: hand } : null);
+      const found = tracker.detectForVideo(video, performance.now()), hand = found.landmarks[0];
+      onHand(hand ? { open: openness(hand), x: 0.5 - hand[9].x, y: hand[9].y - 0.5, points: hand, world: found.worldLandmarks[0], aspect: video.videoWidth / video.videoHeight } : null);
       // Leave slow devices at least as much time for drawing as for tracking.
       const spent = performance.now() - start; next = performance.now() + Math.max(30, spent);
     }

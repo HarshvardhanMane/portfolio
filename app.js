@@ -37,7 +37,7 @@ function render() {
   $('ideas').innerHTML = t().ideas.map(q => `<button type="button">${q}</button>`).join('');
   $('question').placeholder = t().placeholder;
   if (!$('log').querySelector('.me')) { $('log').replaceChildren(); add('reply', t().welcome); }
-  modelText(); themeLabel(); motionText(); if (!stopHands) { $('hand').textContent = t().handOn; }
+  modelText(); themeLabel(); motionText(); handOn(!!stopHands);
   if ($('result').childElementCount) showFit();
   steps = [...document.querySelectorAll('.step')]; onScroll();
 }
@@ -77,7 +77,6 @@ function onScroll() {
   $('parts').classList.toggle('on', p > 0.6 && p < 5.5);
   [...$('parts').children].forEach((a, i) => (Math.round(p) === i + 1 ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   device?.set({ p, apart: openHand }); if (p < 5.4 && device) device.set({ rx: 0, ry: look });
-  if (p < 4 && stopHands) handsOff();
 }
 let look = 0;
 addEventListener('scroll', onScroll, { passive: true });
@@ -109,30 +108,52 @@ $('play').onpointerdown = e => { if (e.target !== $('play')) return; grab = [e.c
 addEventListener('pointermove', e => { if (grab) device?.set({ ry: grab[3] + (e.clientX - grab[0]) / 130, rx: Math.max(-3, Math.min(3, grab[2] + (e.clientY - grab[1]) / 130)) }); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { grab = null; $('play').classList.remove('drag'); });
 
-// ---------- Hand control ----------
+// ---------- Hand control: the whole page works like a touchscreen ----------
 let stopHands = null, handRun = 0;
+const learned = new Set();
 const handMessage = m => { if ($('hand-status').textContent !== m) $('hand-status').textContent = m; };
-function handsOff() { handRun++; stopHands?.(); stopHands = null; $('mirror').hidden = true; $('hand').textContent = t().handOn; $('hand').disabled = false; handMessage(lang === 'de' ? text.de.handNote : english.get($('hand-status'))); }
+const handOn = on => { $('hand-nav').setAttribute('aria-pressed', on); $('hand').textContent = on ? t().handOff : t().handOn; root.classList.toggle('hands', on); };
+function handsOff() { handRun++; stopHands?.(); stopHands = null; $('hand-panel').hidden = true; handOn(false); }
 const bones = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
-$('hand').onclick = async () => {
-  if (stopHands) return handsOff();
-  const run = ++handRun; $('hand').disabled = true; handMessage(t().handLoading);
+// Every screen a sideways swipe can stop at.
+function swipe(step) {
+  const stops = [...steps, ...document.querySelectorAll('.band')], tops = stops.map(s => s.getBoundingClientRect().top);
+  let at = 0; tops.forEach((top, i) => { if (top < innerHeight * 0.4) at = i; });
+  stops[Math.max(0, Math.min(stops.length - 1, at + step))].scrollIntoView();
+}
+async function handsOn() {
+  const run = ++handRun; let touch, stop;
+  $('hand-panel').hidden = false; $('hand-guide').hidden = false; learned.clear(); handOn(true); handMessage(t().handLoading);
+  stopHands = () => { touch?.stop(); stop?.(); };
   try {
-    const { startHands } = await import('./hands.js'); $('mirror').hidden = false;
-    const g = $('bones').getContext('2d'); g.lineWidth = 3; g.strokeStyle = '#ffcf14';
-    const stop = await startHands($('video'), hand => {
-      if (run !== handRun) return;
-      g.clearRect(0, 0, 240, 180);
-      if (!hand) return handMessage(t().handSearch);
-      for (const b of bones) { g.beginPath(); b.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](hand.points[i].x * 240, hand.points[i].y * 180)); g.stroke(); }
-      setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 });
-      handMessage(t().handSeen(Math.round(hand.open * 10) * 10));
+    const [{ startHands }, { createTouchless }] = await Promise.all([import('./hands.js'), import('./touchless.js')]);
+    if (run !== handRun) return;
+    const g = $('bones').getContext('2d'); g.lineWidth = 3; g.lineCap = 'round';
+    touch = createTouchless({
+      cursor: $('hand-cursor'), onSwipe: swipe,
+      onUse: what => { learned.add(what); if (learned.has('tap') && learned.has('scroll')) $('hand-guide').hidden = true; },
+      onPoint: (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' })), // the name and camera follow, as with a mouse
     });
-    if (run !== handRun) return stop();
-    stopHands = stop; $('hand').textContent = t().handOff;
-  } catch (e) { console.warn(e); if (run === handRun) { $('mirror').hidden = true; handMessage(t().handFail); } }
-  $('hand').disabled = false;
-};
+    stop = await startHands($('video'), hand => {
+      if (run !== handRun) return;
+      const out = touch.update(hand); g.clearRect(0, 0, 240, 180);
+      if (!hand) return handMessage(t().handSearch);
+      g.strokeStyle = out.down ? '#fff' : '#ffcf14';
+      for (const b of bones) { g.beginPath(); b.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](hand.points[i].x * 240, hand.points[i].y * 180)); g.stroke(); }
+      const playing = position() > 5.6 && $('stage').getBoundingClientRect().bottom > innerHeight * 0.6 && panel.hidden;
+      if (playing && !out.down) { setApart(openHand + (hand.open - openHand) * 0.35); device?.set({ ry: hand.x * 3, rx: hand.y * 2 }); }
+      handMessage(out.down ? t().handPressed : playing ? t().handSeen(Math.round(hand.open * 10) * 10) : t().handReady);
+    });
+    if (run !== handRun) stop();
+  } catch (e) {
+    console.warn(e); touch?.stop(); if (run !== handRun) return;
+    stopHands = null; handOn(false); $('mirror').hidden = $('hand-guide').hidden = true; handMessage(t().handFail); setTimeout(() => { if (run === handRun) $('hand-panel').hidden = true; $('mirror').hidden = false; }, 7000);
+  }
+}
+const toggleHands = () => (stopHands ? handsOff() : handsOn());
+for (const b of [$('hand'), $('hand-nav'), document.querySelector('.hand-start')]) b.onclick = toggleHands;
+$('hand-off').onclick = handsOff;
+document.addEventListener('visibilitychange', () => { if (document.hidden && stopHands) handsOff(); }); // never watch from the background
 
 // ---------- Theme, language, motion ----------
 const isDark = () => root.dataset.theme === 'dark';
@@ -212,6 +233,7 @@ $('agent-close').onclick = closeAgent;
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); panel.hidden ? openAgent() : closeAgent(); }
   else if (e.key === 'Escape' && !panel.hidden) closeAgent();
+  else if (e.key === 'Escape' && stopHands) handsOff();
 });
 function reveal(id) {
   const el = $(id); if (!el) return;

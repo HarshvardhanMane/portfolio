@@ -12,7 +12,7 @@ export const text = {
     failedCheck: 'Quoted, because the model’s own wording didn’t pass the source check.', modelProblem: 'The AI model had a problem, so this is quoted from the resume.',
     did: { open_project: t => `Opened “${t}”.`, show_skills: t => `Highlighted ${t} skills.`, show_contact: () => 'Opened contact details.', set_theme: v => `Switched to ${v} colors.`, take_apart: () => 'Took the camera apart.' },
     toDark: 'Switch to dark colors', toLight: 'Switch to light colors', copied: 'Link copied', pause: 'Pause motion', resume2: 'Resume motion',
-    handOn: 'Use my hand', handOff: 'Turn webcam off', handLoading: 'Loading hand tracking', handSearch: 'Show one hand to the webcam.', handSeen: n => `Hand open: ${n}%`, handFail: 'The webcam or hand tracking couldn’t start. Check that this page may use the webcam. The slider still works.',
+    handOn: 'Use my hand', handOff: 'Turn webcam off', handLoading: 'Loading hand tracking', handSearch: 'Show one hand to the webcam.', handReady: 'Pinch your thumb and finger to touch.', handPressed: 'Touching', handSeen: n => `Camera open: ${n}%`, handFail: 'The webcam or hand tracking couldn’t start. Check that this page may use the webcam. Mouse, touch and keyboard still work.',
     count: (a, b) => `I have ${a} of the ${b} skills found in this ad`, none: 'No known skills found in this text. Try pasting the requirements section.', missing: 'Not on my resume', level: l => ` (${l})`, limit: 'Matched by keyword, so unusual wording can be missed.',
   },
   de: {
@@ -21,6 +21,7 @@ export const text = {
     intro: 'Ich studiere im Master Internet of Things in Zwickau, nach zwei Praktika in Machine Learning und Computer Vision. Ich suche ein Praktikum.',
     askMe: 'Frag meine KI', resume: 'Lebenslauf als PDF', hint: 'Scrolle, um die Kamera zu zerlegen. Jedes Teil ist ein Projekt.',
     playTitle: 'Jetzt zerlegst du sie', playText: 'Zieh an der Kamera, um sie zu drehen. Öffne sie mit dem Regler oder mit deiner Hand: Offene Hand zieht die Teile auseinander, eine Faust schließt sie.',
+    handNav: 'Seite mit der Hand steuern', handStart: 'Mit der Hand steuern', handPanel: 'Handsteuerung', handOffLong: 'Webcam ausschalten', guideScroll: 'Finger zusammen und hoch oder runter: scrollen', guideTap: 'Finger kurz zusammen: antippen', guideSwipe: 'Finger zusammen und zur Seite: Abschnitt wechseln',
     apart: 'Kamera öffnen', handNote: 'Braucht deine Webcam und einen Download von 17 MB. Das Video bleibt auf deinem Gerät.',
     expTitle: 'Zwei Praktika, eins in Computer Vision und eins in Machine Learning',
     fitTitle: 'Halte deine Stellenanzeige an meinen Lebenslauf', fitText: 'Füge eine Anzeige ein und sieh, welche der Skills ich habe, wo ich sie genutzt habe und was fehlt. Der Vergleich läuft in deinem Browser, nichts wird gesendet.',
@@ -33,7 +34,7 @@ export const text = {
     searching: 'Lebenslauf wird durchsucht', from: 'Aus: ',
     did: { open_project: t => `„${t}“ geöffnet.`, show_skills: t => `Skills hervorgehoben: ${t}.`, show_contact: () => 'Kontakt geöffnet.', set_theme: v => (v === 'dark' ? 'Dunkle Farben aktiviert.' : 'Helle Farben aktiviert.'), take_apart: () => 'Kamera zerlegt.' },
     toDark: 'Zu dunklen Farben wechseln', toLight: 'Zu hellen Farben wechseln', copied: 'Link kopiert', pause: 'Bewegung pausieren', resume2: 'Bewegung fortsetzen',
-    handOn: 'Meine Hand benutzen', handOff: 'Webcam ausschalten', handLoading: 'Handerkennung wird geladen', handSearch: 'Zeig der Webcam eine Hand.', handSeen: n => `Hand geöffnet: ${n} %`, handFail: 'Webcam oder Handerkennung konnte nicht starten. Prüfe, ob diese Seite die Webcam nutzen darf. Der Regler funktioniert weiterhin.',
+    handOn: 'Meine Hand benutzen', handOff: 'Webcam ausschalten', handLoading: 'Handerkennung wird geladen', handSearch: 'Zeig der Webcam eine Hand.', handReady: 'Führe Daumen und Zeigefinger zusammen, um zu berühren.', handPressed: 'Berührung', handSeen: n => `Kamera offen: ${n} %`, handFail: 'Webcam oder Handerkennung konnte nicht starten. Prüfe, ob diese Seite die Webcam nutzen darf. Maus, Touch und Tastatur funktionieren weiterhin.',
     count: (a, b) => `Ich habe ${a} der ${b} Skills aus dieser Anzeige`, none: 'Keine bekannten Skills in diesem Text gefunden. Füge am besten den Abschnitt mit den Anforderungen ein.', missing: 'Nicht in meinem Lebenslauf', level: l => ` (${l})`, limit: 'Der Abgleich läuft über Stichwörter, ungewöhnliche Formulierungen können fehlen.',
   },
 };

@@ -14,13 +14,27 @@ A 3D camera comes apart as you scroll. Each part is a project. There is no serve
 | Feature | How it works |
 | --- | --- |
 | 3D camera | Drawn in code with Three.js, no model files. It rests when off screen |
-| Hand control | MediaPipe tracks one hand from the webcam. Files are served from this site |
+| Hand control | The webcam turns one hand into a touchscreen for the whole page (below) |
 | AI agent | Answers questions and moves the page (below) |
 | Job ad check | Finds known skills in an ad by keyword, and names the ones the resume lacks |
 | English and German | Page, agent and job ad check |
 | Resume PDF | The print styles turn the page into a two-page resume |
 
 Dark colors, a pause button and the system's reduced-motion setting are supported.
+
+## How hand control works
+
+| Gesture | Action |
+| --- | --- |
+| Move your hand | Moves the cursor |
+| Pinch and move up or down | Scrolls. Let go while moving to flick |
+| Quick pinch | Taps the link or button |
+| Pinch and swipe sideways | Goes to the next or previous section |
+| Open hand or fist, at the 3D camera | Opens or closes it |
+
+MediaPipe finds 21 points on the hand. `gestures.js` compares the gap between thumb and finger with the palm, so distance from the webcam doesn't matter. The limits come from 138 photos in the HaGRID dataset: 21 of 23 pinches were under 0.3, and every open hand was over 0.45. Starting and ending a pinch use different limits, so a shaky hand doesn't tap twice.
+
+The video never leaves the device, and the webcam turns off when the tab is hidden.
 
 ## How the agent works
 
@@ -51,7 +65,8 @@ Open http://localhost:8000. Run the tests with `npm test` (Node 22, nothing to i
 | --- | --- |
 | `knowledge.js`, `german.js` | All resume content. Change both when something changes |
 | `text.js` | Buttons and messages |
-| `device.js`, `hands.js` | 3D camera and hand control |
+| `device.js` | 3D camera |
+| `hands.js`, `gestures.js`, `touchless.js` | Hand tracking, gestures, and using the page with them |
 | `agent.js`, `worker.js` | Agent logic, and the models it runs |
 | `fit.js` | Job ad check |
 | `app.js` | Page |
