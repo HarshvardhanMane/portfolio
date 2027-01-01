@@ -4,126 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Harshvardhan Mane</title>
-<meta name="description" content="Harshvardhan Mane builds computer vision and machine learning for connected devices. Take a 3D camera apart to see the projects, or ask the AI that runs in your browser.">
-<meta property="og:title" content="Harshvardhan Mane">
-<meta property="og:description" content="Computer vision and machine learning for connected devices. Take the camera apart to see the projects.">
+<title>Harshvardhan Mane, AI engineer</title>
+<meta name="description" content="Harshvardhan Mane is an AI engineer working on computer vision, agents and IoT. Meet Fuzzy, the AI agent who acts out his projects and answers your questions.">
+<meta property="og:title" content="Harshvardhan Mane, AI engineer">
+<meta property="og:description" content="Meet Fuzzy, the furry AI agent who acts out my projects, answers your questions and eats your job ad.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://harshvardhanmane.github.io/portfolio/assets/preview.jpg">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ffcf14'/><circle cx='16' cy='16' r='10' fill='%2315171c'/><circle cx='16' cy='16' r='5' fill='%231f3fd6'/><circle cx='26' cy='6' r='2.5' fill='%23e5251b'/></svg>">
-<link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l3 4 5-2 1 5 5 1-2 5 4 3-4 3 2 5-5 1-1 5-5-2-3 4-3-4-5 2-1-5-5-1 2-5-4-3 4-3-2-5 5-1 1-5 5 2z' fill='%23ff7a3c'/><circle cx='11.5' cy='14' r='4.5' fill='%23fff'/><circle cx='20.5' cy='14' r='4.5' fill='%23fff'/><circle cx='12.5' cy='14.5' r='2.2' fill='%23100c12'/><circle cx='19.5' cy='14.5' r='2.2' fill='%23100c12'/></svg>">
+<link rel="preload" href="assets/funnel-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
-<script src="theme.js"></script>
 </head>
-<body>
-<a class="skip" href="#experience" data-i="skip">Skip the projects</a>
-<header>
-  <a class="home" href="#top" aria-label="Harshvardhan Mane">HM</a>
-  <nav id="nav"><a href="#coach" data-i="work">Projects</a><a href="#experience" data-i="experience">Experience</a><a href="#fit" data-i="skills">Skills</a><a href="#education" data-i="education">Education</a><a href="#contact" data-i="contact">Contact</a></nav>
-  <div class="tools">
-    <button id="lang" lang="de" aria-label="Auf Deutsch umschalten">DE</button>
-    <button id="hand-nav" aria-pressed="false" data-label="handNav" aria-label="Move this page with your hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v8c0 4-2.2 7-6 7-3 0-4.6-1.5-6-4l-2-3.6a1.5 1.5 0 0 1 2.5-1.6L8 14.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button id="theme" aria-label="Switch to dark colors"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
-    <button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="2.6"/></svg></button>
-  </div>
-</header>
+<body class="asleep">
+<div id="room" aria-hidden="true"></div><div id="wipe" aria-hidden="true"></div>
+<canvas id="stage" aria-hidden="true"></canvas>
+<svg id="bones" aria-hidden="true"><polyline/><circle r="7"/><circle r="7"/><circle r="7"/><circle r="7"/></svg>
+<div id="found" aria-hidden="true"><b data-i="faceFound">Face found</b></div>
+<header><a href="#hello" id="home">Harshvardhan Mane</a><nav id="nav" aria-label="Scenes"></nav><div id="tools"><button id="hand-nav" aria-pressed="false" data-label="handNav" aria-label="Move through this page with your hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v8c0 4-2.2 7-6 7-3 0-4.6-1.5-6-4l-2-3.6a1.5 1.5 0 0 1 2.5-1.6L8 14.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="lang" lang="de" aria-label="Auf Deutsch umschalten">DE</button><button id="pdf" data-i="pdf">Save as PDF</button><button id="plain">Read as text</button></div></header>
 <main>
-<div id="stage">
-  <h1 id="name" aria-label="Harshvardhan Mane"><span aria-hidden="true">Harshvardhan</span><span aria-hidden="true">Mane</span></h1>
-  <div id="track"><div id="view"><canvas id="device" aria-hidden="true"></canvas><div id="tag" aria-hidden="true"></div>
-    <nav id="parts" data-label="partsLabel" aria-label="Parts of the camera"></nav></div></div>
-  <section class="step hero" id="top"><div>
-    <p class="lead" data-i="lead">I build software that helps devices understand what they see.</p>
-    <p data-i="intro">I’m studying for a master’s in Internet of Things in Zwickau, Germany, after two internships in machine learning and computer vision. I’m looking for an internship.</p>
-    <div id="start" role="group" aria-labelledby="start-title">
-      <p id="start-title" data-i="startTitle">How do you want to explore?</p>
-      <button class="main" id="tour-start"><b data-i="startTour">Take the tour</b><span data-i="startTourNote">About a minute</span></button>
-      <button class="hand-start"><b data-i="handStart">Use your hand</b><span data-i="startHandNote">With your camera</span></button>
-      <button id="self-start"><b data-i="startSelf">Look around</b><span data-i="startSelfNote">At your own pace</span></button>
-      <button class="print" data-i="resume">Save resume as PDF</button>
-    </div>
-  </div></section>
-  <div id="projects"></div>
-  <section class="step" id="play"><article id="pulled" aria-live="polite" hidden></article><div>
-    <h2 data-i="playTitle">Now you take it apart</h2>
-    <p data-i="playText">Grab a part and pull it out to open its project. Drag the space around it to turn the camera.</p>
-    <div id="grab-list" role="group" data-label="grabLabel" aria-label="Pull out a part"></div>
-    <label for="apart" data-i="apart">Open the camera</label>
-    <input type="range" id="apart" min="0" max="100" value="55">
-    <button class="main" id="hand" data-i="handOn">Use my hand</button>
-  </div></section>
-</div>
-
-<section class="band" id="experience"><h2 data-i="expTitle">Two internships, one in vision and one in machine learning</h2><div id="job-list"></div></section>
-
-<section class="band flip" id="fit">
-  <div class="cols">
-    <div>
-      <h2 data-i="fitTitle">Hold your job ad against my resume</h2>
-      <p data-i="fitText">Paste an ad and see which of its skills I have, where I used them, and what’s missing. It’s compared in your browser and never sent anywhere.</p>
-      <form id="fit-form">
-        <label for="ad" data-i="adLabel">Job ad</label>
-        <textarea id="ad" rows="7" maxlength="12000"></textarea>
-        <p class="actions"><button class="main" data-i="compare">Compare</button><button type="button" id="example" data-i="example">Try an example</button></p>
-      </form>
-      <div id="result" role="status"></div>
-    </div>
-    <div id="skill-list"></div>
-  </div>
-</section>
-
-<section class="band" id="education">
-  <h2 data-i="education">Education</h2>
-  <div id="education-list"></div>
-  <div class="cols small"><div id="certificates"><h3 data-i="courses">Courses</h3><dl></dl></div><div id="languages"><h3 data-i="languages">Languages</h3><dl></dl></div></div>
-</section>
-
-<section class="band ground" id="contact">
-  <h2 data-i="contactTitle">Got a device that needs eyes?</h2>
-  <p class="lead" data-i="contactText">I’m interested in internships in machine learning, computer vision, data and IoT.</p>
-  <p class="actions"><a class="main" id="linkedin" data-i="message">Message me on LinkedIn</a><button id="copy" data-i="copy">Copy LinkedIn link</button></p>
-  <p class="links"><a id="linkedin-paper" class="paper">LinkedIn</a><a id="github">GitHub</a><a id="huggingface">Hugging Face</a><span><span data-i="time">Zwickau, Germany, local time</span> <time id="clock"></time></span></p>
-</section>
+  <section id="hello"><h1 data-i="harshvardhanManeIsAn">Harshvardhan Mane is an AI engineer</h1><p class="lead" data-i="iBuildAiThat">I build AI that sees, searches and explains itself. I’m studying for a master’s in Internet of Things in Zwickau, Germany, and looking for an internship.</p><p class="row"><button class="fill" id="tour-start" data-i="takeTheTour">Take the tour</button><button class="hand-start" data-i="useYourHand">Use your hand</button><button data-go="contact" data-i="contactMe">Contact me</button></p></section>
+  <section id="agent"><h2 data-i="anAgentThatOnly">An agent that only says what it can prove</h2><p data-i="fuzzyIsAWorking">Fuzzy is a working AI agent. He searches my resume, answers from the facts he finds, and says so when something isn’t there. With the AI model loaded, he writes his own answers and checks them first.</p><div id="tries" class="row"></div><div id="model"><p id="status" role="status"></p><button id="load" data-i="makeHimSmarter">Make him smarter</button></div><p class="tags" data-i="ragToolCallingTransformersjs">RAG, tool calling, Transformers.js, WebGPU</p></section>
+  <section id="coach"><h2 data-i="aFitnessCoachThat">A fitness coach that watches your form</h2><p data-i="itFinds33Points">It finds 33 points on your body through the webcam, counts squats, push-ups and curls, and tells you what to fix. The video never leaves your device.</p><p class="count"><b id="reps">0</b><span><span data-i="squatsSoFar">squats so far.</span> <span id="depth"></span></span></p><p class="row"><a class="fill" href="https://harshvardhanmane.github.io/ai-fitness-coach/" target="_blank" rel="noopener" data-i="tryItWithYour">Try it with your webcam</a></p><p class="tags" data-i="poseEstimationMediapipeJavascript">Pose estimation, MediaPipe, JavaScript, GitHub Actions</p></section>
+  <section id="mri"><h2 data-i="findingTumorsInBrain">Finding tumors in brain scans</h2><p data-i="deepLearningModelsThat">Deep learning models that classify MRI scans, with over 93% accuracy in detecting brain tumors and Alzheimer’s. Built for research and learning, not for clinical diagnosis.</p><p class="row"><a class="fill" href="https://huggingface.co/spaces/HrshvrdhnM2323/Brain-Tumor-and-Alzheimer-Detection/tree/main" target="_blank" rel="noopener" data-i="seeTheCodeAnd">See the code and models</a></p><p class="tags" data-i="deepLearningTensorflowStreamlit">Deep learning, TensorFlow, Streamlit</p></section>
+  <section id="movies"><h2 data-i="knowingWhatYoullWatch">Knowing what you’ll watch next</h2><p data-i="aMovieRecommendationEngine">A movie recommendation engine that combines collaborative filtering with content-based methods. It reached 78% accuracy on test datasets.</p><h3 data-i="andOneForThe">And one for the office</h3><p data-i="aWebbasedLeaveManagement">A web-based leave management system for my college that automates approvals and record-keeping.</p></section>
+  <section id="work"><h2 data-i="twoInternshipsOneLocker">Two internships, one locker that knows your face</h2><article><h3 data-i="machineLearningIntern">Machine learning intern</h3><p class="when" data-i="softronPvtLtdKolhapur">Softron Pvt. Ltd., Kolhapur, India. Feb – Jul 2025</p><p data-i="builtPredictiveModelsIn">Built predictive models in Python and R, prepared the data behind them and automated repetitive parts of the workflow.</p></article><article><h3 data-i="internComputerVision">Intern, computer vision</h3><p class="when" data-i="threeStarInfotechPvt">Three Star Infotech Pvt. Ltd., Kolhapur, India. Jun – Aug 2024</p><p data-i="developedFaceDetectionFor">Developed face detection for locker security with Python, OpenCV and deep learning, in real time.</p></article></section>
+  <section id="match"><h2 data-i="feedFuzzyYourJob">Feed Fuzzy your job ad</h2><p data-i="hellTellYouWhich">He’ll tell you which of its skills I have, and which I don’t. Nothing is sent anywhere.</p><form id="feed"><label for="ad" data-i="jobAd">Job ad</label><textarea id="ad" rows="4" maxlength="12000"></textarea><p class="row"><button class="fill" data-i="feedHim">Feed him</button><button type="button" id="example" data-i="useAnExample">Use an example</button></p></form><div id="result" role="status"></div></section>
+  <section id="about"><h2 data-i="stillLearningOnPurpose">Still learning, on purpose</h2><dl id="studies"></dl><div id="skills"><h2 data-i="skills">Skills</h2><dl></dl></div></section>
+  <section id="contact"><h2 data-i="gotAProblemThat">Got a problem that needs an AI engineer?</h2><p class="lead" data-i="imInterestedInInternships">I’m interested in internships in machine learning, computer vision, AI agents and IoT.</p><p class="row"><a class="fill" href="https://rb.gy/0sdw94" target="_blank" rel="noopener" data-i="messageMeOnLinkedin">Message me on LinkedIn</a><a href="https://github.com/HarshvardhanMane" target="_blank" rel="noopener" data-i="github">GitHub</a><a href="https://huggingface.co/HrshvrdhnM2323" target="_blank" rel="noopener" data-i="huggingFace">Hugging Face</a></p></section>
 </main>
-<footer><span>© 2026 Harshvardhan Mane</span><span data-i="privacy">No cookies or trackers. The camera, the job ad and your questions stay on your device.</span><button id="motion" aria-pressed="false" data-i="pause">Pause motion</button></footer>
-
-<button id="dock" class="ask-open"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#15171c"/><circle cx="12" cy="12" r="5" fill="#8fa5ff"/><circle cx="13.6" cy="10.4" r="1.6" fill="#fff"/></svg><span data-i="askMe">Ask my AI</span></button>
-<aside id="agent-panel" role="dialog" aria-labelledby="agent-title" hidden>
-  <div class="agent-head"><h2 id="agent-title" data-i="askTitle">Ask about my work</h2><button id="agent-close" data-label="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.6"/></svg></button></div>
-  <div id="log" role="log" aria-live="polite" tabindex="0" data-label="conversation" aria-label="Conversation"></div>
-  <div id="ideas"></div>
-  <form id="ask"><label class="sr" for="question" data-i="question">Your question</label><input id="question" autocomplete="off" maxlength="300"><button class="main" data-i="ask">Ask</button></form>
-  <div id="model"><p id="status" role="status"></p><button id="load" type="button" data-i="load">Load AI model</button></div>
-</aside>
+<div id="bubble" role="status"><p></p><div id="sources"></div></div>
+<button id="wake"><b data-i="knock">Knock to wake him</b><span data-i="anyKey">or press any key</span></button>
+<form id="prompt"><label class="sr" for="ask" data-i="askLabel">Ask Fuzzy about Harshvardhan</label><input id="ask" autocomplete="off" maxlength="300" placeholder="Ask Fuzzy about my work"><button id="send" data-label="send" aria-label="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5m-6 6l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
+<div id="steps"><button id="tour-stop" data-i="tourStop" hidden>Stop the tour</button><button id="back" data-label="prev" aria-label="Previous scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="next"><span id="next-name">Next</span></button></div>
 <dialog id="hand-ask" aria-labelledby="ask-camera">
   <h2 id="ask-camera" data-i="askCamera">May this page use your camera?</h2>
-  <p data-i="askWhy">It lets you move through this portfolio with your hand, without touching anything.</p>
+  <p data-i="askWhy">It lets you move through this portfolio and stroke Fuzzy with your hand, without touching anything.</p>
   <ul><li data-i="askLocal">The video stays on your device. It’s never recorded, sent or shown.</li><li data-i="askOnly">Only the position of your hand is used.</li><li data-i="askStop">You can turn it off at any time. It also turns off when you leave this tab.</li><li data-i="askSize">The first time needs a 17 MB download.</li></ul>
-  <p class="actions"><button class="main" id="ask-yes" data-i="askYes">Allow camera</button><button id="ask-no" data-i="askNo">Not now</button></p>
-  <p class="hint" data-i="askNext">Your browser will then ask you too.</p>
+  <p class="row"><button class="fill" id="ask-yes" data-i="askYes">Allow camera</button><button id="ask-no" data-i="askNo">Not now</button></p>
+  <p class="small" data-i="askNext">Your browser will then ask you too.</p>
 </dialog>
 <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title" hidden>
-  <div class="viewer-head"><h2 id="viewer-title"></h2><a id="viewer-link" target="_blank" rel="noopener" data-i="viewerTab">Open in a new tab</a><button id="viewer-close" data-i="close">Close</button></div>
-  <iframe id="viewer-frame" title="" allow="camera"></iframe>
+  <div class="viewer-head"><h2 id="viewer-title" data-i="viewerTitle">AI fitness coach</h2><a id="viewer-link" target="_blank" rel="noopener" data-i="viewerTab">Open in a new tab</a><button id="viewer-close" data-i="close">Close</button></div>
+  <iframe id="viewer-frame" title="AI fitness coach" allow="camera"></iframe>
 </div>
 <aside id="hand-panel" data-label="handPanel" aria-label="Hand control" hidden>
   <p id="hand-on"><span data-i="cameraOn">Camera on, video not shown</span></p>
-  <ul id="hand-guide"><li data-pose="one" data-i="guideOne">One finger: scroll on</li><li data-pose="two" data-i="guideTwo">Two fingers: scroll back</li><li data-pose="fist" data-i="guideFist">Fist: stop. Hold it to close a window</li><li data-pose="open" data-i="guideOpen">Open hand: point, and hold still to open</li><li data-pose="bunch" data-i="guideZoom">Or bring your fingertips together, then spread them</li></ul>
+  <ul id="hand-guide"><li data-pose="one" data-i="guideOne">One finger: next scene</li><li data-pose="two" data-i="guideTwo">Two fingers: go back</li><li data-pose="open" data-i="guideOpen">Open hand: stroke Fuzzy, or hold still on a button to press it</li><li data-pose="bunch" data-i="guideZoom">Fingertips together, then spread: press it straight away</li><li data-pose="fist" data-i="guideFist">Fist: hold it to close a window</li></ul>
   <p id="hand-status" role="status"></p>
   <p id="hand-blocked" hidden><a id="hand-link" target="_blank" rel="noopener"></a> <span data-i="handBlocked">Your browser blocked the new tab. Click the link, or allow pop-ups for this site and try again.</span></p>
-  <button id="hand-off" data-i="handOffLong">Turn camera off</button>
+  <button id="hand-off" data-i="handOff">Turn camera off</button>
   <video id="video" muted playsinline aria-hidden="true"></video>
 </aside>
 <div id="cursor-ring" aria-hidden="true"></div><div id="cursor-dot" aria-hidden="true"></div><div id="cursor-label" aria-hidden="true"><b></b></div>
 <div id="hand-cursor" aria-hidden="true" hidden><i></i><b id="hand-label"></b></div>
-<section id="tour" data-label="tourLabel" aria-label="Guided tour" hidden>
-  <div id="tour-bars" aria-hidden="true"></div>
-  <p id="tour-text" aria-live="polite"></p>
-  <div id="tour-end" hidden><a class="main" id="tour-message" data-i="message">Message me on LinkedIn</a><button id="tour-again" data-i="tourAgain">Play again</button></div>
-  <div id="tour-tools"><button id="tour-back" data-label="tourBack" aria-label="Previous stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><button id="tour-play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor"/></svg></button><button id="tour-next" data-label="tourNext" aria-label="Next stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><button id="tour-voice" aria-pressed="false" data-i="tourVoice">Read aloud</button><button id="tour-stop" data-i="tourStop">End tour</button></div>
-</section>
-<div id="toast" role="status"></div>
-<noscript><p class="band">This page needs JavaScript. My profile is also on <a href="https://huggingface.co/HrshvrdhnM2323">Hugging Face</a> and <a href="https://github.com/HarshvardhanMane">GitHub</a>.</p></noscript>
+<noscript><style>body{overflow:auto!important;background:#fff;color:#1c1016}section{position:static!important;visibility:visible!important;width:auto!important;padding:20px}section>*{opacity:1!important;transform:none!important}#wake,#prompt,#steps,#stage,#room,#wipe{display:none!important}.asleep main,.asleep header{opacity:1!important}</style></noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

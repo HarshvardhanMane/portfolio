@@ -48,8 +48,6 @@ test('rules: commands act, questions do not', () => {
   assert.deepEqual(ruleToolCall('Show me the MRI project'), { name: 'open_project', value: 'mri' });
   assert.deepEqual(ruleToolCall('Open the fitness coach'), { name: 'open_project', value: 'coach' });
   assert.deepEqual(ruleToolCall('How can I hire Harshvardhan?'), { name: 'show_contact' });
-  assert.deepEqual(ruleToolCall('Switch to dark mode'), { name: 'set_theme', value: 'dark' });
-  assert.deepEqual(ruleToolCall('Take the camera apart'), { name: 'take_apart' });
   assert.equal(ruleToolCall('How accurate was the MRI model?'), null);
 });
 test('grounding rejects inventions, verdicts and guessed pronouns', () => {
@@ -76,8 +74,6 @@ for (const [q, want] of [['Welche Praktika hat Harshvardhan gemacht?', ['softron
   test(`German: ${q}`, () => { const got = search(askInGerman(q).english).slice(0, 2).map(h => h.fact.id); assert.ok(got.some(id => want.includes(id)), `got ${got}`); });
 test('German: commands and missing terms', () => {
   assert.deepEqual(askInGerman('Zeig mir das MRT-Projekt').call, { name: 'open_project', value: 'mri' });
-  assert.deepEqual(askInGerman('Nimm die Kamera auseinander').call, { name: 'take_apart' });
-  assert.deepEqual(askInGerman('Wechsel in den dunklen Modus').call, { name: 'set_theme', value: 'dark' });
   assert.equal(askInGerman('Kannst du Kubernetes?').missing, 'Kubernetes');
   assert.equal(search(askInGerman('Wie ist das Wetter in Paris?').english).length, 0);
 });

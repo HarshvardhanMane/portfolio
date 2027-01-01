@@ -47,8 +47,6 @@ const string = (description, values) => ({ type: 'object', properties: { value: 
 export const tools = [
   { name: 'open_project', description: 'Scroll to one project when the user asks to see or open it.', parameters: string('Project id', projects.map(p => p.id)) },
   { name: 'show_skills', description: 'Highlight one group of skills when the user asks to see skills.', parameters: string('Skill group', Object.keys(skills)) },
-  { name: 'set_theme', description: 'Switch the page to dark or light colors when the user asks for it.', parameters: string('Theme', ['dark', 'light']) },
-  { name: 'take_apart', description: 'Take the 3D device apart when the user asks to see inside it.', parameters: { type: 'object', properties: {} } },
   { name: 'show_contact', description: 'Scroll to the contact section when the user wants to get in touch.', parameters: { type: 'object', properties: {} } },
 ];
 
@@ -67,9 +65,6 @@ export function parseToolCall(output) {
 // Clear commands don't need a model. This also covers visitors who never load one.
 export function ruleToolCall(question) {
   const q = question.toLowerCase();
-  const theme = q.match(/\b(dark|light)\b.*\b(mode|theme|colou?rs?)\b/);
-  if (theme) return { name: 'set_theme', value: theme[1] };
-  if (/\b(take|pull) (it|(the|this) (device|camera)) apart\b|\b(disassemble|explode)\b/.test(q)) return { name: 'take_apart' };
   if (/\b(contact|e-?mail|hire|reach|get in touch|linkedin)\b/.test(q)) return { name: 'show_contact' };
   if (!/\b(show|open|see|go to|view|take me)\b/.test(q)) return null;
   const project = [['coach', /coach|fitness|exercise|workout/], ['mri', /mri|tumou?r|alzheimer|brain/], ['movies', /movie|recommend/], ['leave', /leave/], ['agent', /agent|chatbot|assistant/]].find(([, r]) => r.test(q));

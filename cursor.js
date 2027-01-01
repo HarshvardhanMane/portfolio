@@ -16,20 +16,9 @@ export class Spring {
 }
 // How far a button leans towards the cursor: a fifth of the way, never more than 7 px.
 export const lean = (from, to) => Math.max(-7, Math.min(7, (to - from) * 0.2));
-// A thrown thing keeps moving and slows down. Speed is per ms.
-export const slowDown = (speed, ms) => { const s = speed * Math.exp(-ms / 600); return Math.abs(s) < 0.00002 ? 0 : s; };
-
-// Speed at the end of a drag, in pixels a ms. points are [x, y, time]. Waiting before letting go is not a throw.
-export function throwSpeed(points, now) {
-  const end = points.at(-1); if (!end || now - end[2] > 110) return [0, 0];
-  const earlier = points.filter(p => end[2] - p[2] > 12), start = earlier.find(p => end[2] - p[2] < 110) ?? earlier.at(-1);
-  if (!start || end[2] - start[2] > 260) return [0, 0];
-  return [(end[0] - start[0]) / (end[2] - start[2]), (end[1] - start[1]) / (end[2] - start[2])];
-}
-
 const USABLE = 'a[href],button,summary,label', NORMAL = 'input,textarea,select,dialog,iframe', RING = 38;
 
-// hint(target) returns { text, size } for places that aren't controls, such as the 3D camera, or null.
+// hint(target) returns { text, size } for places that aren't controls, such as Fuzzy, or null.
 export function createCursor({ dot, ring, label, hint }) {
   const s = { x: new Spring(0), y: new Spring(0), w: new Spring(RING), h: new Spring(RING), r: new Spring(RING / 2) };
   let x = 0, y = 0, on = false, shown = false, held = null, box = null, running = false, last = 0, pressed = false;
