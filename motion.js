@@ -55,11 +55,11 @@ export const stories = {
   ] },
   squat: { busy: true, pose(s) {
     const { bend, rest, rep } = exercise(s);
-    if (rest < 0) return { ...both(1.0, 1.3 - bend * 0.06, 1.5), ...two('flat', [0, -1, 0]), squat: bend, quick: true, nod: bend * 0.06, face: bend > 0.35 ? ['focus', 'focus', 'strain', 'strain'][rep] : ['happy', 'focus', 'focus', 'tired'][rep] };
-    if (rest < 1.7) return { ...both(0.66, 0.78, 1.25), ...two('flat', [0, -1, 0]), squat: 0.3, nod: 0.2 + Math.sin(s * 8) * 0.04, face: 'tired', look: [0, -0.5] };
-    if (rest < 2.05) return { B: [0.1, 2.05, 1.5], hB: 'flat', fB: [-1, 0.2, 0], pB: ME, A: [-0.95, 0.75, 1], tilt: 0.1, face: 'tired' };
-    if (rest < 2.7) return { B: [1.45, 2.05, 1], hB: 'flat', fB: [-1, 0.3, 0], pB: ME, A: [-0.95, 0.75, 1], tilt: -0.12, face: 'tired' };
-    return { ...both(1.28, 1.35, 0.85), ...two('fist', [0, 0, -1], [0.2, 1, 0]), squat: 0.12 + Math.abs(Math.sin(s * 7)) * 0.1, face: 'focus' };
+    if (rest < 0) return { stance: 0.66, ...both(1.0, 1.3 - bend * 0.06, 1.5), ...two('flat', [0, -1, 0]), squat: bend, quick: true, nod: bend * 0.06, face: bend > 0.35 ? ['focus', 'focus', 'strain', 'strain'][rep] : ['happy', 'focus', 'focus', 'tired'][rep] };
+    if (rest < 1.7) return { stance: 0.66, ...both(0.66, 0.78, 1.25), ...two('flat', [0, -1, 0]), squat: 0.3, nod: 0.2 + Math.sin(s * 8) * 0.04, face: 'tired', look: [0, -0.5] };
+    if (rest < 2.05) return { stance: 0.66, B: [0.1, 2.05, 1.5], hB: 'flat', fB: [-1, 0.2, 0], pB: ME, A: [-0.95, 0.75, 1], tilt: 0.1, face: 'tired' };
+    if (rest < 2.7) return { stance: 0.66, B: [1.45, 2.05, 1], hB: 'flat', fB: [-1, 0.3, 0], pB: ME, A: [-0.95, 0.75, 1], tilt: -0.12, face: 'tired' };
+    return { stance: 0.66, ...both(1.28, 1.35, 0.85), ...two('fist', [0, 0, -1], [0.2, 1, 0]), squat: 0.12 + Math.abs(Math.sin(s * 7)) * 0.1, face: 'focus' };
   } },
   scan: { busy: true, length: 8.4, keys: [
     [0, { ...both(1.42, 0.52, 0.2), ...two('flat'), face: 'surprised', look: 'ring' }], [1, { ...both(1.42, 0.52, 0.2), ...two('flat'), face: 'neutral', look: 'ring' }],

@@ -37,7 +37,7 @@ for (const s of scenes) { const e = $(s.id); e.classList.toggle('right', s.side 
 
 // ---------- Fuzzy ----------
 try { fuzzy = createFuzzy($('stage'), { still }); } catch (e) { console.warn('3D isn’t available:', e); asleep = false; body.classList.remove('asleep'); root.classList.add('text'); }
-const spot = s => (small() ? { x: 0, y: 0.35, size: 0.62 } : { x: (s.side === 'left' ? 1 : -1) * Math.min(3.15, innerWidth / innerHeight * 1.62) - (root.classList.contains('hands') && s.side === 'left' ? 1.05 : root.classList.contains('hands') ? 0.3 : 0), y: -2.05, size: root.classList.contains('hands') ? 1.08 : 1.24 });
+const spot = s => (small() ? { x: 0, y: 0.33, size: 0.575 } : { x: (s.side === 'left' ? 1 : -1) * Math.min(3.15, innerWidth / innerHeight * 1.62) - (root.classList.contains('hands') && s.side === 'left' ? 1.05 : root.classList.contains('hands') ? 0.3 : 0), y: -2.05, size: root.classList.contains('hands') ? 1.0 : 1.14 });
 fuzzy?.beads(facts, { vision: '#ffb03d', data: '#4fd8ff', language: '#ff6fb0', iot: '#9dff7a', person: '#c9b6ff' });
 
 // ---------- Talking: his voice, with the words appearing in time with it ----------
