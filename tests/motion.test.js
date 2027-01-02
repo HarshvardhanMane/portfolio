@@ -8,6 +8,7 @@ test('springs go a little too far, then settle, at any frame rate', () => {
   for (const dt of [1 / 120, 1 / 60, 1 / 20]) { const s = new Spring(0, 3, 0.5); let top = 0; for (let t = 0; t < 2.5; t += dt) top = Math.max(top, s.to(1, dt)); assert.ok(top > 1.05 && top < 1.35, top); assert.ok(Math.abs(s.value - 1) < 0.01); }
   const hard = new Spring(0, 5, 0.3); for (let i = 0; i < 200; i++) hard.to(i % 2 ? 9 : -9, 0.05); assert.ok(Math.abs(hard.value) < 40);
 });
+test('a broken number never gets stuck in a spring', () => { const s = new Spring(1); s.to(NaN, 0.02); s.to(Infinity, 0.02); s.to(1, 0.02); assert.equal(s.value, 1); });
 test('every scene has a story made of known faces and hands', () => {
   for (const s of scenes) assert.ok(stories[s.act], s.act); for (const a of antics) assert.ok(stories[a].free, a);
   const check = (p, name) => { if (!p) return; if (p.face) assert.ok(faces[p.face], `${name}: ${p.face}`); for (const k of ['hA', 'hB', 'hand', 'otherHand', 'hands']) if (p[k]) assert.ok(hands[p[k]], `${name}: ${p[k]}`); for (const v of Object.values(p).flat()) if (typeof v === 'number') assert.ok(Number.isFinite(v), name); };

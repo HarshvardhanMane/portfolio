@@ -6,7 +6,7 @@ import { clamp, smooth } from './math.js';
 // Follows a goal like a weight on a spring. hz is how fast, damp is how little it wobbles (1 is none).
 export class Spring {
   constructor(value = 0, hz = 3, damp = 0.6) { Object.assign(this, { value, hz, damp, speed: 0 }); }
-  to(goal, dt) { const w = this.hz * Math.PI * 2, n = Math.max(1, Math.ceil(dt * this.hz * 24)), h = dt / n; for (let i = 0; i < n; i++) { this.speed += ((goal - this.value) * w * w - this.speed * 2 * this.damp * w) * h; this.value += this.speed * h; } return this.value; }
+  to(goal, dt) { if (!Number.isFinite(goal)) return this.value; const w = this.hz * Math.PI * 2, n = Math.max(1, Math.ceil(dt * this.hz * 24)), h = dt / n; for (let i = 0; i < n; i++) { this.speed += ((goal - this.value) * w * w - this.speed * 2 * this.damp * w) * h; this.value += this.speed * h; } return this.value; }
   set(value) { this.value = value; this.speed = 0; }
 }
 

@@ -132,7 +132,8 @@ export function createFuzzy(canvas, { still = false } = {}) {
   let keyNow = '', antic = null, calm = 0, dozing = 0, feeling = null, gesture = null, plan = [], loud = 0, silence = 1, burst = 9, shiver = 0, vowel = 0;
   let lastSlow = 0, act = 'idle', since = 0, t = 0, last = 0, w = 1, h = 1, gaze = null, blink = 2.5, blinking = 0, talking = 0, voice = null, stroke = null, poke = 0, startled = 0, onFrame, hits = new Set(), wokeAt = 0, visible = true, chew = 0, hop = 0, leap = null, twirl = 0, slow = 0, frames = 0, shells = SHELLS, sharp = 1.75, meal = 9, hand = new T.Vector3();
   const pointer = new T.Vector2(0, 0.1), ray = new T.Raycaster(), ballHit = new T.Sphere(new T.Vector3(), 1.2), tmp = new T.Vector3(), tmp2 = new T.Vector3();
-  function size() { w = canvas.clientWidth; h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); space.size(camera.aspect, renderer.getPixelRatio()); }
+  // While he's hidden his canvas has no size. The last one is kept, so that nothing is ever divided by zero.
+  function size() { if (!canvas.clientWidth || !canvas.clientHeight) return; w = canvas.clientWidth; h = canvas.clientHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); space.size(camera.aspect, renderer.getPixelRatio()); }
   new ResizeObserver(size).observe(canvas); size();
 
   // The pose for this moment: the story of the scene, or an antic when nothing happens, with a gesture on top while he talks.
@@ -163,7 +164,7 @@ export function createFuzzy(canvas, { still = false } = {}) {
     requestAnimationFrame(frame); const dt = lastDt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; if (!w || !visible) return; t += dt; since += dt; meal += dt; burst += dt; const s = since;
     const go = rate => 1 - Math.exp(-dt * rate);
     // On computers that can't keep up, the fur gets a little thinner and the picture a little softer.
-    if (++frames > 40 && !still) { slow = slow * 0.97 + (ms - lastSlow) * 0.03; if (slow > 27 && shells > 20) { shells -= 9; sharp = Math.max(1, sharp - 0.4); geometry.instanceCount = shells; geometry.attributes.shell.array.forEach((_, i, a) => { a[i] = Math.min(1, i / (shells - 1)); }); geometry.attributes.shell.needsUpdate = true; size(); frames = 0; slow = 0; } } lastSlow = ms;
+    if (++frames > 40 && !still) { slow = slow * 0.97 + Math.min(100, ms - lastSlow) * 0.03; if (slow > 27 && shells > 20) { shells -= 9; sharp = Math.max(1, sharp - 0.4); geometry.instanceCount = shells; geometry.attributes.shell.array.forEach((_, i, a) => { a[i] = Math.min(1, i / (shells - 1)); }); geometry.attributes.shell.needsUpdate = true; size(); frames = 0; slow = 0; } } lastSlow = ms;
     space.update(dt);
     talking = Math.max(0, talking - dt); chew = Math.max(0, chew - dt); poke = Math.max(0, poke - dt); startled = Math.max(0, startled - dt);
     const talks = voice !== null || talking > 0; talkTime = talks ? talkTime + dt : 0; const level = voice !== null ? voice.level : talking ? clamp(0.4 + 0.35 * Math.sin(t * 19) + 0.25 * Math.sin(t * 31)) : 0;
@@ -276,7 +277,7 @@ export function createFuzzy(canvas, { still = false } = {}) {
     over(x, y) { pointer.set(x / w * 2 - 1, 1 - y / h * 2); ray.setFromCamera(pointer, camera); ballHit.radius = 1.28 * now.size; return ray.ray.intersectsSphere(ballHit); },
     poke() { touched = clock; antic = null; poke = 0.9; spring.squash.speed -= 6; spring.tilt.speed += (Math.random() < 0.5 ? -1 : 1) * 1.6; setTimeout(() => jumpUp(2.2), 90); }, feed(from) { paperFrom.set(...from); props.paper.userData.want = true; props.paper.userData.on = 1; meal = 0; chew = 3.4; },
     colors(rim, lampX = -0.6) { fur.rim.value.set(rim); fur.lampX.value = lampX; }, beads: setBeads, hit(ids) { hits = new Set(ids); },
-    show(v) { visible = v; }, onFrame(f) { onFrame = f; },
+    show(v) { visible = v; if (v) { frames = 0; slow = 0; touched = clock; } }, onFrame(f) { onFrame = f; },
     // The corners of his face, wherever he turns.
     face: () => { const c = [[-0.78, 0.66], [0.78, 0.66], [-0.78, -0.5], [0.78, -0.5]].map(([x, y]) => project(head.localToWorld(tmp.set(x, y, 0.95)))), X = c.map(p => p[0]), Y = c.map(p => p[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; },
     // Places on screen, for labels: his middle, face box, and the joints of one leg.
