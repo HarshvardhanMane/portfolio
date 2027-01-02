@@ -119,7 +119,7 @@ export function createFuzzy(canvas, { still = false } = {}) {
   // ---------- State ----------
   const pose = { x: 0, y: -1.9, size: 1, yaw: 0, squat: 0, lit: 1, lids: 0.1, mouth: 0, furLen: 0.4 }, now = { ...pose }; // where he should be, and where he is
   const vx = { x: 0, squash: 1, vs: 0, lag: new T.Vector3(), force: new T.Vector3(0, -0.4, 0) };
-  let lastSlow = 0, act = 'idle', since = 0, t = 0, last = 0, w = 1, h = 1, gaze = null, blink = 2.5, blinking = 0, talking = 0, stroke = null, poke = 0, onFrame, hits = new Set(), wokeAt = 0, visible = true, chew = 0, hop = 0, leap = null, twirl = 0, slow = 0, frames = 0, shells = SHELLS, sharp = 1.75, meal = 9, hand = new T.Vector3();
+  let lastSlow = 0, act = 'idle', since = 0, t = 0, last = 0, w = 1, h = 1, gaze = null, blink = 2.5, blinking = 0, talking = 0, voice = null, stroke = null, poke = 0, onFrame, hits = new Set(), wokeAt = 0, visible = true, chew = 0, hop = 0, leap = null, twirl = 0, slow = 0, frames = 0, shells = SHELLS, sharp = 1.75, meal = 9, hand = new T.Vector3();
   const pointer = new T.Vector2(0, 0.1), ray = new T.Raycaster(), ballHit = new T.Sphere(new T.Vector3(), 1.2), tmp = new T.Vector3(), tmp2 = new T.Vector3();
   function size() { w = canvas.clientWidth; h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); space.size(camera.aspect, renderer.getPixelRatio()); }
   new ResizeObserver(size).observe(canvas); size();
@@ -154,7 +154,7 @@ export function createFuzzy(canvas, { still = false } = {}) {
     // One long leap from scene to scene: slow start, high middle, soft landing.
     let arc = 0; if (leap) { leap.t = Math.min(1, leap.t + dt / space.LONG); const e = ease(leap.t); for (const key of ['x', 'y', 'size']) now[key] = mix(leap.from[key], pose[key], e); arc = Math.sin(Math.PI * e) * leap.high; twirl = leap.spin * e; if (leap.t === 1) { leap = null; twirl = 0; vx.vs -= 2.4; } }
     now.squat += (pose.squat - now.squat) * go(14); now.lit += (pose.lit - now.lit) * go(2.2); talking = Math.max(0, talking - dt); chew = Math.max(0, chew - dt);
-    const openTo = talking ? 0.35 + 0.35 * Math.sin(t * 19) + 0.25 * Math.sin(t * 31) : act === 'movie' || act === 'hungry' ? pose.mouth : poke > 0 ? 0.9 : 0; now.mouth += (openTo - now.mouth) * go(22); poke = Math.max(0, poke - dt);
+    const openTo = voice !== null ? voice : talking ? 0.35 + 0.35 * Math.sin(t * 19) + 0.25 * Math.sin(t * 31) : act === 'movie' || act === 'hungry' ? pose.mouth : poke > 0 ? 0.9 : 0; now.mouth += (openTo - now.mouth) * go(22); poke = Math.max(0, poke - dt);
     const speed = clamp((now.x - before) / dt, -9, 9); hop = arc;
     // Squash and stretch on a spring.
     const goal = 1 + hop * 0.07 + (poke > 0.25 ? -0.16 : 0); vx.vs += ((goal - vx.squash) * 260 - vx.vs * 13) * dt; vx.squash += vx.vs * dt;
@@ -207,7 +207,7 @@ export function createFuzzy(canvas, { still = false } = {}) {
     world(colors, network, side, direction, planet, fast) { space.go(colors, network, side, direction, fast); rock.color.set(planet); dark.color.set(planet).multiplyScalar(0.55); }, excite: () => space.excite(), dim: v => space.dim(v), aim: (x, y) => space.point(x / w * 2 - 1, 1 - y / h * 2), jump(o) { Object.assign(pose, o); Object.assign(now, o); },
     act(name) { act = name; since = 0; if (name === 'think') space.excite(); }, get doing() { return act; }, get rep() { return act === 'squat' ? Math.floor((since + 0.35) / 2.6) : 0; }, get bend() { return now.squat; },
     use(...names) { for (const [n, g] of Object.entries(props)) g.userData.want = names.includes(n); },
-    look(v) { gaze = v ? new T.Vector3(...v) : null; }, talk(sec) { talking = sec; },
+    look(v) { gaze = v ? new T.Vector3(...v) : null; }, talk(sec) { talking = sec; }, mouth(level) { voice = level; },
     point(x, y, on) { space.point(x / w * 2 - 1, 1 - y / h * 2); pointer.set(x / w * 2 - 1, 1 - y / h * 2); stroke = on; },
     over(x, y) { pointer.set(x / w * 2 - 1, 1 - y / h * 2); ray.setFromCamera(pointer, camera); ballHit.radius = 1.28 * now.size; return ray.ray.intersectsSphere(ballHit); },
     poke() { poke = 0.45; vx.vs -= 5; }, feed(from) { paperFrom.set(...from); props.paper.userData.want = true; props.paper.userData.on = 1; meal = 0; chew = 3.4; },

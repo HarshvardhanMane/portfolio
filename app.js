@@ -1,9 +1,11 @@
 import { createFuzzy } from './fuzzy.js';
-import { scenes, sceneOf, pokes, stay } from './scenes.js';
+import { scenes, sceneOf, pokes } from './scenes.js';
 import { education, certificates, languages, skills, facts } from './knowledge.js';
 import { educationDe, certificatesDe, languagesDe, skillsDe, factTitlesDe } from './german.js';
 import { search, quote, findMissing, missingAnswer, ruleToolCall, parseToolCall, askInGerman, answerMessages, toolMessages, isGrounded, tools, NO_ANSWER, NO_ANSWER_DE } from './agent.js';
 import { text } from './text.js';
+import { createVoice } from './voice.js';
+import { commandOf, quickTour } from './guide.js';
 import { createCursor } from './cursor.js';
 import { compare, exampleAd } from './fit.js';
 
@@ -38,22 +40,31 @@ try { fuzzy = createFuzzy($('stage'), { still }); } catch (e) { console.warn('3D
 const spot = s => (small() ? { x: 0, y: 0.35, size: 0.62 } : { x: (s.side === 'left' ? 1 : -1) * Math.min(3.15, innerWidth / innerHeight * 1.62) - (root.classList.contains('hands') && s.side === 'left' ? 1.05 : root.classList.contains('hands') ? 0.3 : 0), y: -2.05, size: root.classList.contains('hands') ? 1.08 : 1.24 });
 fuzzy?.beads(facts, { vision: '#ffb03d', data: '#4fd8ff', language: '#ff6fb0', iot: '#9dff7a', person: '#c9b6ff' });
 
-// ---------- Talking ----------
-let typing = 0, quiet = 0;
-function say(lines, { sources = [], wide = false, stays = false } = {}) {
-  clearTimeout(typing); clearTimeout(quiet); const box = $('bubble'), p = box.firstElementChild; $('sources').replaceChildren(); box.classList.toggle('wide', wide); let line = 0;
-  const next = () => {
-    const text = lines[line++]; let i = 0; p.textContent = ''; box.classList.add('on'); fuzzy?.talk(Math.min(6, text.length * 0.03));
-    const type = () => {
-      i = still ? text.length : i + 2; p.textContent = text.slice(0, i); if (i < text.length) { typing = setTimeout(type, 34); return; }
-      if (line < lines.length) typing = setTimeout(next, 1500 + text.length * 32);
-      else if (sources.length) $('sources').append(...sources.map(([name, go]) => { const b = el('button', name); b.onclick = go; return b; })); else if (!stays) quiet = setTimeout(() => box.classList.remove('on'), 5200);
-    }; type();
-  }; next();
+// ---------- Talking: his voice, with the words appearing in time with it ----------
+const pause = ms => new Promise(ok => setTimeout(ok, ms)), voice = createVoice({ on: store('voice') !== 'off', onLevel: level => fuzzy?.mouth(level) });
+let talk = 0, quiet = 0, lastSaid = [];
+// A line is a text, or { text, speak } when he says something a little different from what is written.
+// Resolves to true once it's said and read, or to false if something else came in between.
+async function say(lines, { sources = [], wide = false, stays = false, silent = false } = {}) {
+  const mine = ++talk, box = $('bubble'), p = box.firstElementChild; clearTimeout(quiet); voice.stop(); fuzzy?.talk(0); $('sources').replaceChildren(); if (!silent) lastSaid = lines;
+  for (const [n, line] of lines.entries()) {
+    const words = line.text ?? line, heard = silent ? null : await voice.say(line.speak ?? [words], lang); if (mine !== talk) return false;
+    const seconds = heard?.seconds ?? words.length * 0.017, from = performance.now(); box.classList.toggle('wide', wide); box.classList.add('on'); if (!heard || heard.byDevice) fuzzy?.talk(heard ? seconds : Math.min(6, words.length * 0.03));
+    for (let i = 0; i < words.length;) { i = still ? words.length : Math.ceil(Math.min(1, (performance.now() - from) / 1000 / (seconds * 0.92)) * words.length); p.textContent = words.slice(0, i); await pause(34); if (mine !== talk) return false; }
+    const more = n < lines.length - 1; if (!more) $('sources').append(...sources.map(([name, go]) => { const b = el('button', name); b.onclick = go; return b; }));
+    await (heard?.done ?? pause(silent ? 0 : 1500 + words.length * 32)); if (mine !== talk) return false; fuzzy?.talk(0); if (heard && more) await pause(220); if (mine !== talk) return false;
+  }
+  if (!sources.length && !stays) quiet = setTimeout(() => box.classList.remove('on'), 2600); return true;
 }
+function hush() { talk++; clearTimeout(quiet); voice.stop(); fuzzy?.talk(0); $('bubble').classList.remove('on'); }
+function sound(on) { store('voice', on ? 'on' : 'off'); voice.unlock(); voice.on = on; $('sound').setAttribute('aria-pressed', on); }
+$('sound').setAttribute('aria-pressed', voice.on); $('sound').onclick = () => { sound(!voice.on); if (voice.on && !touring && lastSaid.length) say(lastSaid); };
+for (const type of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(type, e => { if (e.isTrusted) voice.unlock(); }, { capture: true, passive: true });
+const guideOf = s => (german() ? t().guides[s.id] : s.guide);
 
 // ---------- Scenes: one step at a time, never a long page ----------
-function show(i, { talk = true } = {}) {
+let quietAt = 0; // the visit in which something else was asked before he could say his line
+function show(i, { chat = true } = {}) {
   i = Math.max(0, Math.min(scenes.length - 1, i)); const s = scenes[i], old = $(scenes[now].id), moved = i !== now || !old.classList.contains('on'), way = i >= now ? 1 : -1; now = i; const mine = ++visit;
   // The old words leave first, then the new ones arrive as Fuzzy lands.
   for (const o of scenes) body.classList.toggle(`at-${o.id}`, o === s && !moved); body.style.setProperty('--way', way);
@@ -70,7 +81,8 @@ function show(i, { talk = true } = {}) {
   fuzzy.world(s.sky, s.net, small() ? 0 : s.side === 'left' ? 1 : -1, way, s.planet, still);
   setTimeout(() => { if (mine !== visit) return; fuzzy.act(s.act); fuzzy.use(...(s.use ?? [])); fuzzy.look(s.act === 'movie' ? [-4, 1.4, 7] : null); }, moved && !still ? 950 : 0);
   root.style.setProperty('--room', s.room);
-  if (talk) { clearTimeout(quiet); clearTimeout(typing); $('bubble').classList.remove('on'); typing = setTimeout(() => say(linesOf(s)), 1500); }
+  if (chat) { hush(); voice.prepare(linesOf(s), lang); setTimeout(() => { if (mine === visit && quietAt !== mine) say(linesOf(s)); }, 1250); }
+  if (chat && scenes[i + 1]) voice.prepare(linesOf(scenes[i + 1]), lang);
 }
 const go = id => { endTour(); show(scenes.findIndex(s => s.id === id)); };
 function step(by) { endTour(); if (performance.now() < busyUntil) return; busyUntil = performance.now() + 1150; show(by > 0 && now === scenes.length - 1 ? 0 : now + by); }
@@ -81,19 +93,39 @@ function wake() {
 }
 if (fuzzy) { fuzzy.jump({ x: 0, y: small() ? -0.9 : -1.3, size: small() ? 0.85 : 1.15, lit: 0.16, lids: 1, squat: 0.92 }); fuzzy.act('sleep'); fuzzy.colors('#ffd9a8', -0.9); fuzzy.dim(0.16); }
 
-// ---------- Tour: Fuzzy goes through the scenes by himself, until the visitor does something ----------
-let tourTimer = 0, touring = false;
-function startTour() {
-  clearTimeout(tourTimer); touring = true; $('tour-stop').hidden = false; let i = 0;
-  const visit = () => {
-    const s = scenes[i]; show(i); if (s.id === 'agent') tourTimer = setTimeout(() => ask(t().tries[0], true), 3600); if (s.id === 'match') tourTimer = setTimeout(() => { $('example').click(); $('feed').requestSubmit(); }, 2600);
-    const wait = s.id === 'agent' || s.id === 'match' ? setTimeout(next, stay[s.id]) : (tourTimer = setTimeout(next, stay[s.id])); tourNext = wait;
-  }, next = () => { if (!touring) return; if (++i < scenes.length) visit(); else endTour(); };
-  visit();
+// ---------- Guide: he shows the visitor around, until they do something themselves ----------
+let touring = null, paused = null;
+async function startTour(stops = scenes.map(s => s.id), from = 0) {
+  endTour(); const tour = touring = { stops, at: from, told: false }, going = () => touring === tour; paused = null; $('tour-stop').hidden = false;
+  for (let k = from; k < stops.length; k++) {
+    const s = scenes.find(s => s.id === stops[k]), next = scenes.find(s => s.id === stops[k + 1]), short = stops.length < scenes.length; Object.assign(tour, { at: k, told: false });
+    const lines = [...(s.id === 'hello' && short ? [t().tourQuick] : guideOf(s)), ...(s.id === 'agent' ? [t().tourDemo] : s.id === 'match' ? [t().tourExample] : k === stops.length - 1 ? [t().tourEnd] : [])];
+    show(scenes.indexOf(s), { chat: false }); hush(); voice.prepare(lines, lang); if (next) voice.prepare(guideOf(next), lang);
+    const seen = pause(5200); await pause(k > from && !still ? 1500 : 700); if (!going()) return;
+    await say(lines, { stays: true }); if (!going()) return; tour.told = true;
+    if (s.id === 'agent') await answer(t().tries[0]); else if (s.id === 'match') { $('ad').value = exampleAd[lang]; await feed(); }
+    await seen; await pause(650); if (!going()) return;
+  }
+  endTour(); paused = null; quiet = setTimeout(() => $('bubble').classList.remove('on'), 4000);
 }
-let tourNext = 0;
-function endTour() { if (!touring) return; touring = false; clearTimeout(tourTimer); clearTimeout(tourNext); $('tour-stop').hidden = true; }
-$('tour-start').onclick = startTour; $('tour-stop').onclick = endTour;
+function endTour() { if (!touring) return; paused = { stops: touring.stops, at: touring.at + (touring.told ? 1 : 0) }; touring = null; $('tour-stop').hidden = true; }
+const resume = () => { const p = paused; if (p && p.at < p.stops.length) startTour(p.stops, p.at); else startTour(); };
+const resumeButton = was => (was && paused && paused.at < paused.stops.length ? [[t().tourGo, resume]] : []);
+$('tour-start').onclick = () => startTour(); $('tour-stop').onclick = () => { endTour(); hush(); };
+
+// Takes the visitor to one scene and explains it.
+async function explain(s, was) {
+  const moved = scenes[now] !== s; hush(); if (moved) show(scenes.indexOf(s), { chat: false }); else quietAt = visit; const mine = visit, lines = guideOf(s); voice.prepare(lines, lang); await pause(moved && !still ? 1400 : 50);
+  if (mine === visit && !touring) say(lines, { sources: resumeButton(was) });
+}
+function obey({ name, id }) {
+  const was = !!touring; endTour(); asking++;
+  const acts = {
+    tour: () => startTour(), quick: () => startTour(quickTour), continue: resume, next: () => step(1), back: () => step(-1), stop: () => { quietAt = visit; if (was) say([t().okay], { sources: resumeButton(was) }); else hush(); }, mute: () => sound(false), unmute: () => { sound(true); say(lastSaid); },
+    repeat: () => say(lastSaid, { sources: resumeButton(was) }), here: () => explain(scenes[now], was), scene: () => explain(scenes.find(s => s.id === id), was),
+    help: () => { quietAt = visit; say([t().help], { stays: true, sources: [[t().tourFull, () => startTour()], [t().tourShort, () => startTour(quickTour)], [navOf(scenes.find(s => s.id === 'match')), () => explain(scenes.find(s => s.id === 'match'))]] }); },
+  }; acts[name]();
+}
 
 // ---------- AI models, loaded only when the visitor asks ----------
 let worker, vectors, ready = false, writes = false, loading = false, failed = false, nextId = 0;
@@ -112,42 +144,48 @@ $('load').onclick = async () => {
 
 // ---------- Asking ----------
 let asking = 0;
-async function ask(question, byTour = false) {
-  question = question.trim(); if (!question) return; if (asleep) wake(); if (!byTour) endTour(); const mine = ++asking, de = german();
+async function ask(question) {
+  question = question.trim(); if (!question) return; if (asleep) wake(); const command = commandOf(question); if (command) { obey(command); return; }
+  const was = !!touring; endTour(); await answer(question, was);
+}
+async function answer(question, was) {
+  const mine = ++asking, de = german(); quietAt = visit; hush();
   // He answers beside his facts, so you can see where the answer comes from.
-  const here = scenes[now].id === 'agent', arrive = new Promise(ok => setTimeout(ok, here ? 250 : 1350)); if (!here) show(1, { talk: false });
-  let query = question, call, missing, hits, answer, note = '';
+  const here = scenes[now].id === 'agent', arrive = new Promise(ok => setTimeout(ok, here ? 250 : 1350)); if (!here) show(1, { chat: false });
+  let query = question, call, missing, hits, reply, note = '';
   if (de) ({ english: query, call, missing } = askInGerman(question)); else { call = ruleToolCall(question); missing = findMissing(question); }
   try {
     if (ready) {
-      await arrive; fuzzy?.act('think'); say([t().searching], { stays: true }); const [qv] = await run('embed', { texts: [query] }); hits = search(query, vectors, qv);
-      if (writes && !de && !missing && hits.length) { call ??= parseToolCall(await run('generate', { messages: toolMessages(question), tools, max: 40 })); if (mine === asking) { fuzzy?.hit(hits.map(h => h.fact.id)); say([text.en.writing], { stays: true }); } const own = await run('generate', { messages: answerMessages(question, hits), max: 140 }); if (isGrounded(own, hits)) answer = own.trim(); else note = text.en.failedCheck; }
+      await arrive; fuzzy?.act('think'); say([t().searching], { stays: true, silent: true }); const [qv] = await run('embed', { texts: [query] }); hits = search(query, vectors, qv);
+      if (writes && !de && !missing && hits.length) { call ??= parseToolCall(await run('generate', { messages: toolMessages(question), tools, max: 40 })); if (mine === asking) { fuzzy?.hit(hits.map(h => h.fact.id)); say([text.en.writing], { stays: true, silent: true }); } const own = await run('generate', { messages: answerMessages(question, hits), max: 140 }); if (isGrounded(own, hits)) reply = own.trim(); else note = text.en.failedCheck; }
     } else hits = search(query);
   } catch (e) { console.warn(e); hits = search(query); }
   await arrive; if (mine !== asking || scenes[now].id !== 'agent') return;
   if (missing) hits = hits.filter(h => h.key > 0).slice(0, 1);
-  answer = missing ? missingAnswer(missing, hits, lang) : !hits.length ? (de ? NO_ANSWER_DE : NO_ANSWER) : answer ?? quote(hits, lang);
+  // What is written may name things he has no recording for, so he says it in his own words.
+  const facts = hits.slice(0, missing ? 1 : 2).map(h => quote([h], lang)), own = !missing && hits.length && reply;
+  const speak = missing ? [t().notFound, ...(facts.length ? [t().closest, ...facts] : [])] : !hits.length ? [de ? NO_ANSWER_DE : NO_ANSWER] : own ? [own] : facts;
+  reply = missing ? missingAnswer(missing, hits, lang) : !hits.length ? (de ? NO_ANSWER_DE : NO_ANSWER) : reply ?? quote(hits, lang);
   const links = new Map(); const want = call?.name === 'open_project' ? sceneOf[call.value] : call?.name === 'show_contact' ? 'contact' : null; if (want && want !== 'agent') links.set(want, navOf(scenes.find(s => s.id === want)));
   for (const h of hits) { const id = sceneOf[h.fact.at] ?? 'about'; if (id !== 'agent' && !links.has(id)) links.set(id, de ? factTitlesDe[h.fact.id] : h.fact.title); }
   fuzzy?.act(hits.length && !missing ? 'point' : 'think'); fuzzy?.hit(missing ? [] : hits.map(h => h.fact.id));
-  say([note ? `${answer} ${note}` : answer], { wide: true, stays: true, sources: [...links].slice(0, 3).map(([id, name]) => [name, () => go(id)]) });
+  return say([{ text: note ? `${reply} ${note}` : reply, speak }], { wide: true, stays: true, sources: [...resumeButton(was), ...[...links].slice(0, 3).map(([id, name]) => [name, () => go(id)])] });
 }
 $('prompt').onsubmit = e => { e.preventDefault(); ask($('ask').value); $('ask').value = ''; };
 
 // ---------- Feeding him a job ad ----------
-$('example').onclick = () => { $('ad').value = exampleAd[lang]; if (!touring) $('ad').focus(); };
-$('feed').onsubmit = e => {
-  e.preventDefault(); if (e.isTrusted && e.submitter) endTour(); const ad = $('ad').value.trim(); if (!ad) { say([t().empty]); return; }
-  const { found, missing, total } = compare(ad), r = $('ad').getBoundingClientRect(); $('result').replaceChildren();
-  fuzzy?.feed([small() ? 0 : -5.2, 1.4, 0]); fuzzy?.talk(0); say([t().eating]);
-  setTimeout(() => {
-    if (!total) { say([t().bland]); return; }
-    const list = (items, cls) => { const u = el('ul', '', cls); u.append(...items.map(f => el('li', f.name + (f.level ? ` (${f.level})` : '')))); return u; }, p = el('p'); const [n, rest] = t().count(found.length, total); p.append(el('b', n), rest);
-    $('result').append(p, list(found, 'yes')); if (missing.length) $('result').append(el('p', t().gaps), list(missing, 'no'));
-    $('result').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
-    fuzzy?.act(found.length / total >= 0.5 ? 'cheer' : 'hungry'); say([(found.length / total >= 0.7 ? t().great : t().fine)(found.length, total)]); setTimeout(() => { if (scenes[now].id === 'match') fuzzy?.act('hungry'); }, 2600);
-  }, still ? 100 : 3000);
-};
+$('example').onclick = () => { $('ad').value = exampleAd[lang]; $('ad').focus(); };
+$('feed').onsubmit = e => { e.preventDefault(); endTour(); feed(); };
+async function feed() {
+  const mine = ++asking, ad = $('ad').value.trim(); quietAt = visit; if (!ad) return say([t().empty]);
+  const { found, missing, total } = compare(ad); $('result').replaceChildren(); fuzzy?.feed([small() ? 0 : -5.2, 1.4, 0]); say([t().eating], { stays: true }); await pause(still ? 100 : 3000); if (mine !== asking || scenes[now].id !== 'match') return;
+  if (!total) return say([t().bland]);
+  const list = (items, cls) => { const u = el('ul', '', cls); u.append(...items.map(f => el('li', f.name + (f.level ? ` (${f.level})` : '')))); return u; }, p = el('p'), [n, rest] = t().count(found.length, total), great = found.length / total >= 0.7; p.append(el('b', n), rest);
+  $('result').append(p, list(found, 'yes')); if (missing.length) $('result').append(el('p', t().gaps), list(missing, 'no'));
+  $('result').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  fuzzy?.act(found.length / total >= 0.5 ? 'cheer' : 'hungry'); setTimeout(() => { if (scenes[now].id === 'match') fuzzy?.act('hungry'); }, 2600);
+  return say([{ text: (great ? t().great : t().fine)(found.length, total), speak: [great ? t().matchGreat : t().matchFine] }]);
+}
 
 // ---------- Following him with words and lines ----------
 fuzzy?.onFrame(f => {
@@ -166,7 +204,7 @@ const over = e => fuzzy?.over(e.clientX, e.clientY);
 addEventListener('pointermove', e => { if (!fuzzy || !e.isTrusted) return; const on = e.target === $('stage') || e.target.closest?.('#wake') ? over(e) : false; fuzzy.point(e.clientX, e.clientY, on); last = [e.clientX, e.clientY]; $('stage').style.cursor = on ? 'pointer' : ''; }, { passive: true });
 let start = null, poked = 0;
 $('stage').onpointerdown = e => { start = [e.clientX, e.clientY]; };
-addEventListener('pointerup', e => { if (!start) return; const dx = e.clientX - start[0], dy = e.clientY - start[1]; start = null; if (Math.hypot(dx, dy) < 9) { if (over(e)) { fuzzy.poke(); const list = german() ? t().pokes : pokes; say([list[poked++ % list.length]]); } } else if (e.pointerType === 'touch' && Math.abs(dy) > 45) step(dy < 0 ? 1 : -1); else if (e.pointerType === 'touch' && Math.abs(dx) > 45) step(dx < 0 ? 1 : -1); });
+addEventListener('pointerup', e => { if (!start) return; const dx = e.clientX - start[0], dy = e.clientY - start[1]; start = null; if (Math.hypot(dx, dy) < 9) { if (over(e)) { fuzzy.poke(); const list = german() ? t().pokes : pokes; quietAt = visit; say([list[poked++ % list.length]]); } } else if (e.pointerType === 'touch' && Math.abs(dy) > 45) step(dy < 0 ? 1 : -1); else if (e.pointerType === 'touch' && Math.abs(dx) > 45) step(dx < 0 ? 1 : -1); });
 let wheel = 0, wheelAt = 0;
 addEventListener('wheel', e => {
   if (root.classList.contains('text') || $('hand-ask').open || !$('viewer').hidden) return; if (asleep) { wake(); return; }
@@ -184,8 +222,8 @@ document.addEventListener('click', e => { const a = e.target.closest('#nav a,#ho
 addEventListener('hashchange', () => { const i = scenes.findIndex(s => s.id === location.hash.slice(1)); if (i >= 0 && i !== now && !asleep) show(i); });
 addEventListener('resize', () => { if (!asleep && fuzzy) fuzzy.go(spot(scenes[now])); });
 const plain = on => { root.classList.toggle('text', on); body.classList.toggle('asleep', asleep && !on); $('plain').textContent = on ? t().back : t().plain; fuzzy?.show(!on); cursorOn(); scrollTo(0, 0); };
-$('plain').onclick = () => { endTour(); handsOff(); plain(!root.classList.contains('text')); };
-$('pdf').onclick = () => print(); $('lang').onclick = () => { endTour(); lang = german() ? 'en' : 'de'; store('lang', lang); clearTimeout(typing); $('bubble').classList.remove('on'); words(); };
+$('plain').onclick = () => { endTour(); hush(); handsOff(); plain(!root.classList.contains('text')); };
+$('pdf').onclick = () => print(); $('lang').onclick = () => { endTour(); hush(); lang = german() ? 'en' : 'de'; store('lang', lang); lastSaid = []; words(); };
 let printing = false; addEventListener('beforeprint', () => { if (!root.classList.contains('text')) { printing = true; plain(true); } }); addEventListener('afterprint', () => { if (printing) { printing = false; plain(false); } });
 
 // ---------- Living cursor ----------
@@ -194,7 +232,7 @@ const fine = matchMedia('(hover:hover) and (pointer:fine)'); function cursorOn()
 
 // ---------- The fitness coach opens inside the page ----------
 let opener; const behind = () => document.querySelectorAll('header,main,#prompt,#steps,#bubble');
-function openViewer(url) { endTour(); opener = document.activeElement; $('viewer-link').href = url; $('viewer-frame').src = url; $('viewer').hidden = false; for (const e of behind()) e.inert = true; $('viewer-close').focus({ preventScroll: true }); }
+function openViewer(url) { endTour(); hush(); opener = document.activeElement; $('viewer-link').href = url; $('viewer-frame').src = url; $('viewer').hidden = false; for (const e of behind()) e.inert = true; $('viewer-close').focus({ preventScroll: true }); }
 function closeViewer() { $('viewer').hidden = true; $('viewer-frame').src = 'about:blank'; for (const e of behind()) e.inert = false; opener?.focus({ preventScroll: true }); }
 $('viewer-close').onclick = closeViewer; addEventListener('keydown', e => { if (e.key !== 'Escape' || $('hand-ask').open) return; if (!$('viewer').hidden) closeViewer(); else if (touring) endTour(); else if (stopHands) handsOff(); });
 document.querySelector('#coach .fill').addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.currentTarget.origin !== location.origin) return; e.preventDefault(); openViewer(e.currentTarget.href); });
@@ -234,6 +272,6 @@ async function handsOn() {
 const toggleHands = () => { endTour(); if (stopHands || !$('hand-panel').hidden) handsOff(); else if (agreed) handsOn(); else $('hand-ask').showModal(); };
 $('hand-nav').onclick = document.querySelector('.hand-start').onclick = toggleHands; $('ask-yes').onclick = () => { agreed = true; $('hand-ask').close(); handsOn(); }; $('ask-no').onclick = () => $('hand-ask').close(); $('hand-off').onclick = handsOff;
 // Never watch from the background. Coming back turns it on again.
-document.addEventListener('visibilitychange', () => { if (document.hidden) { endTour(); if (stopHands) { handsOff(); resumeHands = true; } } else if (resumeHands) { resumeHands = false; handsOn(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { endTour(); voice.stop(); if (stopHands) { handsOff(); resumeHands = true; } } else if (resumeHands) { resumeHands = false; handsOn(); } });
 
 words(); cursorOn(); if (!fuzzy) show(0);

@@ -19,7 +19,8 @@ Fuzzy is a furry AI agent who acts out my projects in nine scenes, answers quest
 | AI agent | Answers from 25 facts and shows which ones he used (below) |
 | Job ad check | Finds known skills in an ad by keyword, and names the ones the resume lacks |
 | Hand control | The webcam lets a hand change scenes, press buttons and stroke the fur (below) |
-| Tour | Plays itself in a bit over a minute. Add `#tour` to the address to start it after waking him |
+| Voice | He says his lines aloud, and his mouth follows the sound. The button at the top mutes him (below) |
+| Guide | Type "guide me", "quick tour", "take me to the MRI project" or "what is this?". He leads the way, waits while you ask something and then continues. Add `#tour` to the address to start the tour after waking him |
 | Languages | English and German |
 
 Slow computers get thinner fur and a softer picture. Reduced motion is supported. Without 3D, the text page opens instead.
@@ -34,6 +35,23 @@ Slow computers get thinner fur and a softer picture. Reduced motion is supported
 Small models tend to agree with the question. In testing, this one said I had worked at Google. So a question about something the resume never mentions is answered by code, not by the model.
 
 Until the model is loaded, and always in German, he quotes the facts. The writing model needs WebGPU. These checks reduce wrong answers but can't catch all of them, so every answer links to its sources.
+
+## How his voice works
+
+His lines and all 25 facts are recorded, in English and German, so there is no speech model to download. `tools/record.py` makes the recordings with Supertonic 3, an open speech model, and raises the pitch. **The voice is AI-generated.**
+
+Answers the AI model writes have no recording. A voice on the visitor's device reads them, but only if it works locally, because some browser voices send the text to a server. If there is none, the words just appear in the bubble.
+
+After changing a line, record it:
+
+```bash
+pip install supertonic
+python tools/record.py
+```
+
+You also need Node and ffmpeg. To give him another voice, change `VOICE` and `PITCH` in that file and add `--all`. Until a line is recorded, the device's voice reads it.
+
+`guide.js` recognizes requests to be guided by rules, not by a model. Anything else is treated as a question.
 
 ## How hand control works
 
@@ -65,6 +83,8 @@ Open http://localhost:8000. Run the tests with `npm test` (Node 22, nothing to i
 | `knowledge.js`, `german.js` | Resume facts, used by the agent and the studies scene |
 | `index.html`, `text.js` | The words in each scene, and their German versions |
 | `scenes.js` | Order, colors, actions and lines of the scenes |
+| `voice.js`, `lines.js`, `voice/` | His voice, the list of lines to record, and the recordings |
+| `guide.js` | Understands "guide me" and similar requests |
 | `fuzzy.js` | Fuzzy: fur, face, limbs, props and movement |
 | `space.js` | Nebula, stars, neural network and the flight between scenes |
 | `app.js` | The page |
@@ -79,4 +99,4 @@ Push to `main`. The workflow runs the tests, then publishes to GitHub Pages.
 
 ## Credits
 
-[Three.js](https://threejs.org) (MIT), [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0), [Transformers.js](https://github.com/huggingface/transformers.js), [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2), [LFM2.5-350M](https://huggingface.co/onnx-community/LFM2.5-350M-ONNX) (LFM 1.0 license), and the Funnel Display and Funnel Sans fonts (SIL Open Font License).
+[Three.js](https://threejs.org) (MIT), [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0), [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) for the recordings (OpenRAIL-M), [Transformers.js](https://github.com/huggingface/transformers.js), [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2), [LFM2.5-350M](https://huggingface.co/onnx-community/LFM2.5-350M-ONNX) (LFM 1.0 license), and the Funnel Display and Funnel Sans fonts (SIL Open Font License).

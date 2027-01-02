@@ -1,0 +1,221 @@
+{
+"Hi! I’m Fuzzy, Harshvardhan’s AI agent.": [
+"voice/en/d001c5e897.mp3"
+],
+"Ask me anything, or type “guide me” and I’ll show you around.": [
+"voice/en/b543e15616.mp3"
+],
+"Welcome! I’m Fuzzy, and I’ll be your guide.": [
+"voice/en/02f4e06a5d.mp3"
+],
+"Stop me or ask me something whenever you like.": [
+"voice/en/c92a98d786.mp3"
+],
+"These are the 25 facts I know. Pick a question and watch which ones I use.": [
+"voice/en/6dc34ca9a8.mp3"
+],
+"I’m a working AI agent. I search 25 facts about Harshvardhan, and I only say what I can prove.": [
+"voice/en/adffb4cfc2.mp3"
+],
+"Phew. I always have to do the demo.": [
+"voice/en/386f0823e6.mp3"
+],
+"Knees, hips, back. It checks them all.": [
+"voice/en/165db4ab04.mp3"
+],
+"This is the AI fitness coach. It finds 33 points on your body through the webcam and counts every squat.": [
+"voice/en/c5b313d6c9.mp3"
+],
+"It also tells you what to fix. You can try it right here on the page.": [
+"voice/en/9dc71c2c54.mp3"
+],
+"Hold still, they said. It tickles.": [
+"voice/en/3ec653a3c9.mp3"
+],
+"Good news: there is something in there.": [
+"voice/en/30384cd119.mp3"
+],
+"These models look for brain tumors and Alzheimer’s in MRI scans, with over 93% accuracy.": [
+"voice/en/8fd08b9a37.mp3"
+],
+"They’re made for research and learning, not for diagnosis.": [
+"voice/en/a9bda8a0f6.mp3"
+],
+"Shh. It picked this one for me.": [
+"voice/en/8db0c7f2c0.mp3"
+],
+"This one guesses which movie you’ll like next. It compares viewers, and it looks at the movies themselves.": [
+"voice/en/30982938e0.mp3"
+],
+"It reached 78% accuracy on test data.": [
+"voice/en/92b310e4f9.mp3"
+],
+"Face found. You may open the locker.": [
+"voice/en/69a63f7e3f.mp3"
+],
+"Harshvardhan has done two internships. One was face detection for lockers, with OpenCV and deep learning.": [
+"voice/en/7d71bd6dee.mp3"
+],
+"The other was machine learning at Softron, with Python and R.": [
+"voice/en/9c1e834b1d.mp3"
+],
+"Feed me a job ad. I’m starving.": [
+"voice/en/8f62399064.mp3"
+],
+"Are you hiring? Feed me your job ad. I’ll tell you which skills match, and which don’t.": [
+"voice/en/60bd449776.mp3"
+],
+"Two degrees. I only wear the hat.": [
+"voice/en/f0e563ccf9.mp3"
+],
+"Harshvardhan is studying for a master’s in Internet of Things in Zwickau, after a degree in data science.": [
+"voice/en/3f1fb58769.mp3"
+],
+"The hat is mine, though.": [
+"voice/en/36909b7814.mp3"
+],
+"Harshvardhan is looking for an internship. I’ll carry your message.": [
+"voice/en/bb7d54f303.mp3"
+],
+"Harshvardhan is looking for an internship. The LinkedIn button is right here.": [
+"voice/en/a692a00cba.mp3"
+],
+"Hey! That tickles.": [
+"voice/en/a296b5789e.mp3"
+],
+"Careful, that’s handmade fur. Well, code-made.": [
+"voice/en/f38f6d610f.mp3"
+],
+"I’m not a button. Okay, I am.": [
+"voice/en/86dfd2e56b.mp3"
+],
+"Fuzzy logic. Get it?": [
+"voice/en/3b6e36473c.mp3"
+],
+"Do that again and I’ll overfit.": [
+"voice/en/a0a191a77a.mp3"
+],
+"There’s nothing on the plate. Paste a job ad first.": [
+"voice/en/a07f192170.mp3"
+],
+"Om nom nom…": [
+"voice/en/2ead9711d9.mp3"
+],
+"Tasty, but I found no skills I know in there. Try the requirements part.": [
+"voice/en/958cde6216.mp3"
+],
+"Point at a link or button first": [
+"voice/en/f4599c7bab.mp3"
+],
+"Hand control is off while the coach uses the camera.": [
+"voice/en/27e2c8330d.mp3"
+],
+"The short version, then. Four stops, and you can interrupt me any time.": [
+"voice/en/3a1294e305.mp3"
+],
+"Say you want to know how accurate the brain tumor model was. Watch.": [
+"voice/en/2a75c5b864.mp3"
+],
+"Here’s an example. Smells good.": [
+"voice/en/53addcbb43.mp3"
+],
+"That’s the tour! If you have questions, I’m right here.": [
+"voice/en/095fc8c748.mp3"
+],
+"I can show you around, answer questions about Harshvardhan, or check your job ad. What would you like?": [
+"voice/en/4b46e56155.mp3"
+],
+"Okay, I’ll be quiet.": [
+"voice/en/1a1f526a74.mp3"
+],
+"Delicious! That’s a great match.": [
+"voice/en/9821941619.mp3"
+],
+"Here’s what matches. I’ve been honest about the rest.": [
+"voice/en/582851fe5d.mp3"
+],
+"I couldn’t find that in the resume.": [
+"voice/en/d1e604698a.mp3"
+],
+"This is the closest match.": [
+"voice/en/7d483fe90f.mp3"
+],
+"Harshvardhan was a machine learning intern at Softron Pvt. Ltd. in Kolhapur, India, from February to July 2025, developing and refining predictive models in Python and R.": [
+"voice/en/b5bed17215.mp3"
+],
+"At Softron, Harshvardhan analysed and prepared data for supervised and unsupervised learning, using feature selection and feature engineering.": [
+"voice/en/ca81f15ded.mp3"
+],
+"At Softron, Harshvardhan automated repetitive parts of the machine learning workflow with Python scripts and R functions.": [
+"voice/en/34d2ca4541.mp3"
+],
+"Harshvardhan was an intern at Three Star Infotech in Kolhapur, India, from June to August 2024, developing face detection for locker security with Python, OpenCV and deep learning.": [
+"voice/en/e6e9aaf412.mp3"
+],
+"At Three Star Infotech, Harshvardhan built and tested real-time computer vision pipelines for capturing images and authenticating faces.": [
+"voice/en/5e9b2cd29c.mp3"
+],
+"Harshvardhan built an AI fitness coach, a browser app that uses pose estimation to count exercise reps and correct form in real time.": [
+"voice/en/7da73be182.mp3"
+],
+"Harshvardhan built deep learning models that detect brain tumors and Alzheimer’s from MRI scans with over 93% accuracy, for research and learning rather than clinical diagnosis.": [
+"voice/en/f81b9d7b65.mp3"
+],
+"The code and models for the MRI project are published on Hugging Face, with a Streamlit interface built on TensorFlow.": [
+"voice/en/d57dfcd49a.mp3"
+],
+"Harshvardhan built a movie recommendation engine with collaborative filtering and content-based methods, which reached 78% accuracy on test datasets.": [
+"voice/en/1d187c54e9.mp3"
+],
+"Harshvardhan developed a web-based leave management system for college administration that automated approvals and record-keeping.": [
+"voice/en/5724daa2d4.mp3"
+],
+"This portfolio agent searches the resume, can choose an action on the page, and runs open models on the visitor’s own device.": [
+"voice/en/180ad3cb09.mp3"
+],
+"Harshvardhan’s generative AI skills include LLMs, RAG, prompt engineering and NLP.": [
+"voice/en/962a8921b4.mp3"
+],
+"Harshvardhan completed courses in Generative AI (April to August 2025) and Prompt Engineering (October to December 2025).": [
+"voice/en/8f4ec1b106.mp3"
+],
+"Harshvardhan completed Andrew Ng’s Machine Learning course on Coursera between January and May 2024.": [
+"voice/en/9933c6cfa2.mp3"
+],
+"Harshvardhan has been studying for a Master of Science in Internet of Things at the University of Applied Sciences Zwickau, Germany, since September 2025.": [
+"voice/en/bc6e9a1076.mp3"
+],
+"Harshvardhan’s IoT master’s covers system architecture, dashboards, human-computer interaction, cloud platforms, edge computing, smart systems and data processing.": [
+"voice/en/d0d9cca12f.mp3"
+],
+"Harshvardhan’s IoT and networking skills include MQTT, CoAP, OPC-UA, REST APIs and TLS/SSL encryption.": [
+"voice/en/ca079382c9.mp3"
+],
+"For dashboards and data visualization, Harshvardhan uses Grafana, Power BI and Tableau.": [
+"voice/en/13275f32d0.mp3"
+],
+"Harshvardhan has a B.Tech. in Computer Science and Engineering (Data Science) from Dr. D. Y. Patil Pratishthan’s College of Engineering, India, completed in June 2024.": [
+"voice/en/16461b98fd.mp3"
+],
+"Harshvardhan programs in Python, SQL, R and C/C++.": [
+"voice/en/987c9c5629.mp3"
+],
+"Harshvardhan’s data tools include Apache Spark, Oracle DB, MySQL and MongoDB.": [
+"voice/en/4efbe6a897.mp3"
+],
+"Harshvardhan works with Git, GitHub, CI/CD pipelines, VS Code and Jupyter Notebook.": [
+"voice/en/bc343ca831.mp3"
+],
+"Harshvardhan speaks English (C1), German (B1), Marathi, Hindi and Spanish.": [
+"voice/en/2e8dffe264.mp3"
+],
+"Harshvardhan’s soft skills are team collaboration, time management, problem solving and initiative.": [
+"voice/en/48f6b70bce.mp3"
+],
+"The best way to reach Harshvardhan is through LinkedIn. The link is in the contact section.": [
+"voice/en/a98d72693f.mp3"
+],
+"The resume doesn’t cover that. Try asking about projects, internships, skills or studies, or message Harshvardhan on LinkedIn.": [
+"voice/en/eeaea71118.mp3"
+]
+}
