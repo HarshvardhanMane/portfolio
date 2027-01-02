@@ -27,3 +27,4 @@ test('recordings exist', t => {
     for (const line of linesIn(lang)) if (!list[line]) t.diagnostic(`No recording yet, run tools/record.py: ${line}`);
   }
 });
+test('the recordings are published', () => assert.match(fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8'), /cp -r .*\bvoice\b.* site/));
