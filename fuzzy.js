@@ -1,10 +1,11 @@
-// Fuzzy, drawn entirely in code: a furry body in layers, eyes with lids, a mouth, and bendy arms and legs.
+// Fuzzy, drawn entirely in code: a furry body in layers, a face with feelings, hands with fingers, and bendy arms and legs.
+// What he does when is in motion.js. Here it's turned into movement.
 import * as T from './vendor/three.module.min.js';
 import { createSpace, ease } from './space.js';
+import { clamp, mix, smooth } from './math.js';
+import { Spring, Foot, poseAt, exercise, stories, antics, gestures, gesturesFor, flights, faces, hands } from './motion.js';
 
 const SHELLS = 38, LEG = 0.74;
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k;
-export const smooth = v => (v = clamp(v), v * v * (3 - 2 * v));
 
 // Places on the head, as directions from its center.
 const EYES = [new T.Vector3(-0.33, 0.26, 0.9).normalize(), new T.Vector3(0.33, 0.26, 0.9).normalize()], MOUTH = new T.Vector3(0, -0.24, 0.97).normalize();
@@ -69,7 +70,7 @@ export function createFuzzy(canvas, { still = false } = {}) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(28, 1, 0.1, 80); camera.position.set(0, 0.55, 13); camera.lookAt(0, 0.1, 0);
   const sky = new T.HemisphereLight('#fff3e8', '#4a3048', 1.5), sun = new T.DirectionalLight('#fff', 2.4), lamp = new T.PointLight('#ffd9a8', 0, 12); sun.position.set(-4, 6, 6); lamp.position.set(-2, 3, 3); scene.add(sky, sun, lamp);
   const std = (color, roughness = 0.6, more) => new T.MeshStandardMaterial({ color, roughness, ...more });
-  const mats = { limb: std('#b8371b', 0.85), paw: std('#ff8a5c', 0.9), white: std('#fffdf8', 0.16), black: std('#100c12', 0.12), lid: std('#ef6a3d', 0.9), mouth: std('#3a0d18', 0.7), tongue: std('#ff8096', 0.6), shoe: std('#fbf6ee', 0.55), sole: std('#2b2440', 0.7) };
+  const mats = { limb: std('#b8371b', 0.85), paw: std('#ff8a5c', 0.9), white: std('#fffdf8', 0.16), black: std('#100c12', 0.12), lid: std('#ef6a3d', 0.9), mouth: std('#3a0d18', 0.7), tongue: std('#ff8096', 0.6), shoe: std('#fbf6ee', 0.55), sole: std('#2b2440', 0.7), brow: std('#5e1809', 0.95) };
 
   const space = createSpace(scene, camera, { still });
   const all = new T.Group(), body = new T.Group(), head = new T.Group(); scene.add(all); all.add(body); body.add(head);
@@ -89,13 +90,21 @@ export function createFuzzy(canvas, { still = false } = {}) {
     const pupil = new T.Mesh(new T.SphereGeometry(R * 1.012, 40, 20, 0, 7, 0, 0.62), mats.black); pupil.rotation.x = Math.PI / 2; ballG.add(pupil);
     const shine = new T.Mesh(new T.SphereGeometry(0.045, 16, 12), new T.MeshBasicMaterial({ color: '#fff' })); shine.position.set(0.075, 0.1, R * 0.98); g.add(shine);
     const lid = new T.Mesh(new T.SphereGeometry(R * 1.08, 36, 20, 0, 7, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: '#ef6a3d', roughness: 0.9, side: T.DoubleSide })); g.add(lid);
-    return { g, ball: ballG, lid, shine, side: i ? 1 : -1 };
+    const low = new T.Mesh(new T.SphereGeometry(R * 1.07, 36, 20, 0, 7, 0, Math.PI / 2), lid.material); g.add(low); const brow = new Limb(0.052, mats.brow); head.add(brow.mesh);
+    return { g, ball: ballG, pupil, lid, low, shine, brow, side: i ? 1 : -1 };
   });
   const mouth = new T.Group(); mouth.position.copy(shape(MOUTH)).multiplyScalar(0.985); mouth.lookAt(mouth.position.clone().multiplyScalar(2)); head.add(mouth);
-  const hole = new T.Mesh(new T.SphereGeometry(0.17, 32, 20), mats.mouth), tongue = new T.Mesh(new T.SphereGeometry(0.1, 24, 16), mats.tongue); hole.scale.z = 0.45; tongue.scale.set(1, 0.5, 0.5); tongue.position.set(0, -0.07, 0.045); mouth.add(hole, tongue);
-  const smile = new T.Mesh(new T.TorusGeometry(0.17, 0.026, 12, 32, Math.PI * 0.78), mats.mouth); smile.position.copy(mouth.position); smile.quaternion.copy(mouth.quaternion); smile.rotateZ(Math.PI * 1.11); smile.translateY(-0.13); smile.translateZ(0.05); head.add(smile);
+  const hole = new T.Mesh(new T.SphereGeometry(0.17, 32, 20), mats.mouth), tongue = new T.Mesh(new T.SphereGeometry(0.1, 24, 16), mats.tongue); hole.scale.z = 0.45; { const grin = hole.geometry.attributes.position.clone(); for (let i = 0; i < grin.count; i++) if (grin.getY(i) > 0) grin.setY(i, grin.getY(i) * 0.12 + 0.012); hole.geometry.morphAttributes.position = [grin]; hole.updateMorphTargets(); } tongue.scale.set(1, 0.5, 0.5); tongue.position.set(0, -0.07, 0.045); mouth.add(hole, tongue);
+  const lips = new Limb(0.027, mats.mouth); lips.mesh.position.copy(mouth.position); lips.mesh.quaternion.copy(mouth.quaternion); head.add(lips.mesh);
   // ---------- Limbs ----------
-  const arms = [-1, 1].map(side => { const limb = new Limb(0.085, mats.limb), paw = new T.Mesh(new T.SphereGeometry(0.17, 28, 20), mats.paw); all.add(limb.mesh, paw); return { side, limb, paw, at: new T.Vector3(side * 1.4, 0.5, 0.3), want: new T.Vector3(side * 1.4, 0.5, 0.3) }; });
+  // A hand: a palm, a thumb on the inside, and three fingers with two joints each. Fingers point along y and bend towards z.
+  const bone = new T.CapsuleGeometry(0.058, 0.07, 6, 14), tipBone = new T.CapsuleGeometry(0.054, 0.05, 6, 14); bone.translate(0, 0.05, 0); tipBone.translate(0, 0.04, 0);
+  function makeHand(side) {
+    const g = new T.Group(), palm = new T.Mesh(new T.SphereGeometry(0.15, 28, 20), mats.paw); palm.scale.set(1.05, 1, 0.72); g.add(palm);
+    const fingers = [[-side * 0.125, -0.01, -side * -0.95], [-side * 0.088, 0.09, 0], [0, 0.115, 0], [side * 0.088, 0.09, 0]].map(([x, y, z], i) => { const a = new T.Group(), b = new T.Group(); a.position.set(x, y, i ? 0 : 0.03); a.userData.z = z; b.position.y = 0.11; b.add(new T.Mesh(tipBone, mats.paw)); a.add(new T.Mesh(bone, mats.paw), b); g.add(a); return { a, b, out: i ? (i - 2) * side : 0, bend: 0.4 }; });
+    all.add(g); return { g, fingers, spread: 0.1 };
+  }
+  const arms = [-1, 1].map(side => { const limb = new Limb(0.085, mats.limb); all.add(limb.mesh); return { side, key: side < 0 ? 'A' : 'B', limb, hand: makeHand(side), dir: [new Spring(side * 0.5, 2.7, 0.56), new Spring(-0.8, 2.7, 0.56), new Spring(0.2, 2.7, 0.56)], far: new Spring(1, 3.2, 0.6), elbow: [0, 1, 2].map(() => new Spring(0, 3.4, 0.42)), at: new T.Vector3(side * 1.4, 0.5, 0.3) }; });
   const legs = [-1, 1].map(side => { const limb = new Limb(0.1, mats.limb), foot = new T.Group(), up = new T.Mesh(new T.SphereGeometry(0.21, 32, 20, 0, 7, 0, Math.PI / 2), mats.shoe), sole = new T.Mesh(new T.CylinderGeometry(0.215, 0.215, 0.06, 32), mats.sole); up.scale.set(0.95, 0.95, 1.45); sole.scale.z = 1.45; sole.position.y = -0.01; foot.add(up, sole); all.add(limb.mesh, foot); return { side, limb, foot, knee: new T.Vector3(), hip: new T.Vector3() }; });
   // ---------- Shadow on the floor ----------
   const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'), gr = k.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#000000b8'); gr.addColorStop(0.5, '#00000050'); gr.addColorStop(1, '#0000'); k.fillStyle = gr; k.fillRect(0, 0, 128, 128);
@@ -108,7 +117,7 @@ export function createFuzzy(canvas, { still = false } = {}) {
   const props = {}; const prop = (name, parent = all) => { const g = new T.Group(); g.visible = false; g.userData.on = 0; parent.add(g); return (props[name] = g); };
   { const g = prop('glasses', head), rimG = new T.TorusGeometry(0.33, 0.045, 14, 4), frame = std('#fdfaf2', 0.5); EYES.forEach((d, i) => { const q = shape(d).multiplyScalar(1.13), f = new T.Mesh(rimG, frame); f.position.copy(q); f.rotation.z = Math.PI / 4; f.scale.set(1.12, 1, 1); const l = new T.Mesh(new T.PlaneGeometry(0.5, 0.5), new T.MeshPhysicalMaterial({ color: i ? '#1aa7ff' : '#ff2a45', transparent: true, opacity: 0.62, roughness: 0.1 })); l.position.copy(q); g.add(f, l); }); const bar = new T.Mesh(new T.CapsuleGeometry(0.035, 0.14, 4, 10), frame); bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.32, 1.13); g.add(bar); }
   { const g = prop('cap', head), cloth = std('#1d1830', 0.8), top = new T.Mesh(new T.BoxGeometry(1.5, 0.07, 1.5), cloth), base = new T.Mesh(new T.CylinderGeometry(0.56, 0.62, 0.34, 40), cloth), cord = new Limb(0.02, std('#ffd34d', 0.5)), tassel = new T.Mesh(new T.ConeGeometry(0.07, 0.24, 14), std('#ffd34d', 0.6)); top.position.y = 0.2; top.rotation.y = 0.5; cord.set(new T.Vector3(0, 0.25, 0), new T.Vector3(0.7, 0.3, 0.55), new T.Vector3(0.78, -0.1, 0.55)); tassel.position.set(0.78, -0.18, 0.55); g.add(top, base, cord.mesh, tassel); g.position.set(0.05, 1.28, 0); g.rotation.z = -0.1; }
-  { const g = prop('popcorn'), stripe = document.createElement('canvas'); stripe.width = 256; stripe.height = 8; const s = stripe.getContext('2d'); for (let i = 0; i < 16; i++) { s.fillStyle = i % 2 ? '#fffaf0' : '#e0243a'; s.fillRect(i * 16, 0, 16, 8); } const map = new T.CanvasTexture(stripe); map.colorSpace = T.SRGBColorSpace; const tub = new T.Mesh(new T.CylinderGeometry(0.42, 0.3, 0.72, 40, 1, true), new T.MeshStandardMaterial({ map, side: T.DoubleSide, roughness: 0.7 })); g.add(tub); const pop = new T.IcosahedronGeometry(0.1, 1), corn = std('#fff0c2', 0.8); g.userData.bits = []; for (let i = 0; i < 34; i++) { const m = new T.Mesh(pop, corn), a = i * 2.4, r = Math.sqrt(i / 34) * 0.36; m.position.set(Math.cos(a) * r, 0.36 + (0.36 - r) * 0.35, Math.sin(a) * r); m.scale.setScalar(0.8 + (i % 5) * 0.1); m.rotation.set(i, i * 2, 0); m.userData.y = m.position.y; g.add(m); g.userData.bits.push(m); } }
+  { const g = prop('popcorn'), stripe = document.createElement('canvas'); stripe.width = 256; stripe.height = 8; const s = stripe.getContext('2d'); for (let i = 0; i < 16; i++) { s.fillStyle = i % 2 ? '#fffaf0' : '#e0243a'; s.fillRect(i * 16, 0, 16, 8); } const map = new T.CanvasTexture(stripe); map.colorSpace = T.SRGBColorSpace; const tub = new T.Mesh(new T.CylinderGeometry(0.42, 0.3, 0.72, 40, 1, true), new T.MeshStandardMaterial({ map, side: T.DoubleSide, roughness: 0.7 })); g.add(tub); const pop = new T.IcosahedronGeometry(0.1, 1), corn = std('#fff0c2', 0.8); g.userData.bits = []; for (let i = 0; i < 34; i++) { const m = new T.Mesh(pop, corn), a = i * 2.4, r = Math.sqrt(i / 34) * 0.36; m.position.set(Math.cos(a) * r, 0.36 + (0.36 - r) * 0.35, Math.sin(a) * r); m.scale.setScalar(0.8 + (i % 5) * 0.1); m.rotation.set(i, i * 2, 0); Object.assign(m.userData, { x: m.position.x, y: m.position.y, z: m.position.z }); g.add(m); g.userData.bits.push(m); } }
   { const g = prop('scanner'), a = new T.Mesh(new T.TorusGeometry(1.72, 0.13, 24, 90), std('#eef4f8', 0.3)), b = new T.Mesh(new T.TorusGeometry(1.6, 0.03, 12, 90), new T.MeshBasicMaterial({ color: '#8fe9ff' })); a.rotation.x = b.rotation.x = Math.PI / 2; g.add(a, b); }
   { const g = prop('paper'), m = new T.Mesh(new T.PlaneGeometry(0.72, 0.94, 8, 10), new T.MeshStandardMaterial({ color: '#fffdf6', side: T.DoubleSide, roughness: 0.9, emissive: '#fff6e6', emissiveIntensity: 0.55 })); g.add(m); const ink = new T.MeshBasicMaterial({ color: '#5b5570', side: T.DoubleSide }); for (let i = 0; i < 7; i++) { const l = new T.Mesh(new T.PlaneGeometry(i ? 0.5 - (i % 3) * 0.08 : 0.34, i ? 0.03 : 0.06), ink); l.position.set(i ? -((i % 3) * 0.04) : -0.08, 0.34 - i * 0.1, 0.006); g.add(l); } }
   { const g = prop('letter'), b = new T.Mesh(new T.BoxGeometry(1.15, 0.78, 0.07), std('#fffaf0', 0.7)), flap = new T.Shape([new T.Vector2(-0.56, 0.37), new T.Vector2(0.56, 0.37), new T.Vector2(0, -0.1)]), f = new T.Mesh(new T.ShapeGeometry(flap), std('#f0dfc6', 0.8)), seal = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.04, 30), std('#e0243a', 0.5)); f.position.z = 0.04; seal.rotation.x = Math.PI / 2; seal.position.set(0, -0.08, 0.06); g.add(b, f, seal); }
@@ -118,77 +127,129 @@ export function createFuzzy(canvas, { still = false } = {}) {
 
   // ---------- State ----------
   const pose = { x: 0, y: -1.9, size: 1, yaw: 0, squat: 0, lit: 1, lids: 0.1, mouth: 0, furLen: 0.4 }, now = { ...pose }; // where he should be, and where he is
-  const vx = { x: 0, squash: 1, vs: 0, lag: new T.Vector3(), force: new T.Vector3(0, -0.4, 0) };
-  let lastSlow = 0, act = 'idle', since = 0, t = 0, last = 0, w = 1, h = 1, gaze = null, blink = 2.5, blinking = 0, talking = 0, voice = null, stroke = null, poke = 0, onFrame, hits = new Set(), wokeAt = 0, visible = true, chew = 0, hop = 0, leap = null, twirl = 0, slow = 0, frames = 0, shells = SHELLS, sharp = 1.75, meal = 9, hand = new T.Vector3();
+  const spring = { squash: new Spring(1, 2.6, 0.34), squat: new Spring(0, 2.6, 0.62), tilt: new Spring(0, 1.9, 0.5), nod: new Spring(0, 2.3, 0.55), turn: new Spring(0, 2, 0.62), lean: new Spring(0, 1.8, 0.6), fur: [0, -0.42, 0].map(v => new Spring(v, 2.1, 0.3)) };
+  const mood = { brow: 0, slope: 0, odd: 0, up: 0, low: 0, pupil: 1, smile: 0.6, open: 0, wide: 1, puff: 0 }, root = { x: 0, goal: 0, speed: 0 }, air = { y: 0, v: 0, up: false }, feet = [new Foot(-0.47, 0.16), new Foot(0.47, 0.16)], flip = new T.Quaternion(), flat = new T.Quaternion(), euler = new T.Euler(), basis = new T.Matrix4(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), elbow = new T.Vector3(), shoulder = new T.Vector3(), want = new T.Vector3(), center = new T.Vector3();
+  let keyNow = '', antic = null, calm = 0, dozing = 0, feeling = null, gesture = null, plan = [], loud = 0, silence = 1, burst = 9, shiver = 0, vowel = 0;
+  let lastSlow = 0, act = 'idle', since = 0, t = 0, last = 0, w = 1, h = 1, gaze = null, blink = 2.5, blinking = 0, talking = 0, voice = null, stroke = null, poke = 0, startled = 0, onFrame, hits = new Set(), wokeAt = 0, visible = true, chew = 0, hop = 0, leap = null, twirl = 0, slow = 0, frames = 0, shells = SHELLS, sharp = 1.75, meal = 9, hand = new T.Vector3();
   const pointer = new T.Vector2(0, 0.1), ray = new T.Raycaster(), ballHit = new T.Sphere(new T.Vector3(), 1.2), tmp = new T.Vector3(), tmp2 = new T.Vector3();
   function size() { w = canvas.clientWidth; h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); space.size(camera.aspect, renderer.getPixelRatio()); }
   new ResizeObserver(size).observe(canvas); size();
 
-  const reps = s => { const u = (s % 2.6) / 2.6; return u < 0.18 ? 0 : (1 - Math.cos((u - 0.18) / 0.82 * Math.PI * 2)) / 2; };
-  function moves(s) {
-    const A = arms[0].want, B = arms[1].want, sway = Math.sin(t * 1.7) * 0.04; A.set(-1.38, 0.72 + sway, 0.35); B.set(1.38, 0.72 - sway, 0.35); pose.squat = 0; let tilt = Math.sin(t * 0.9) * 0.025, lift = 0;
-    if (act === 'sleep') { A.set(-1.1, 0.42, 0.85); B.set(1.1, 0.42, 0.85); pose.squat = 0.92; tilt = 0.1; }
-    if (act === 'fly' && leap) { A.set(-1.45, 1.95, 0.2); B.set(1.45, 1.95, 0.2); }
-    if (act === 'wave') { B.set(1.62 + Math.sin(t * 9) * 0.2, 2.25, 0.35); tilt = -0.06; }
-    if (act === 'point') { const d = gazeSide(); (d < 0 ? A : B).set(d * 1.95, 1.75 + sway, 0.55); tilt = d * -0.05; }
-    if (act === 'think') { B.set(0.55, 1.05, 1.32); A.set(-1.25, 0.95, 0.75); tilt = 0.09; }
-    if (act === 'squat') { const q = reps(s); pose.squat = q; A.set(-0.62, 1.55 - q * 0.12, 1.55); B.set(0.62, 1.55 - q * 0.12, 1.55); }
-    if (act === 'scan') { A.set(-1.5, 0.45, 0.15); B.set(1.5, 0.45, 0.15); }
-    if (act === 'movie') { A.set(-0.5, 0.82, 1.42); const u = (s % 2.4) / 2.4; u < 0.5 ? B.set(0.35, 1.0 + u * 0.3, 1.5) : B.set(mix(0.35, 0.12, smooth((u - 0.5) * 4)), mix(1.15, 1.42, smooth((u - 0.5) * 4)), 1.45); pose.mouth = u > 0.72 && u < 0.98 ? 0.6 + 0.4 * Math.sin(t * 22) : 0; }
-    if (act === 'salute') { B.set(1.02, 2.28, 0.72); A.set(-1.3, 0.6, 0.3); }
-    if (act === 'hungry') { A.set(-1.5, 1.55 + Math.sin(t * 6) * 0.08, 0.9); B.set(1.5, 1.55 + Math.sin(t * 6 + 1) * 0.08, 0.9); pose.mouth = chew > 0 ? 0.5 + 0.5 * Math.sin(t * 17) : 0.35 + 0.12 * Math.sin(t * 3); }
-    if (act === 'offer') { A.set(-0.72, 0.95 + sway, 1.62); B.set(0.72, 0.95 + sway, 1.62); }
-    if (act === 'cheer') { A.set(-1.55, 2.3 + Math.sin(t * 11) * 0.12, 0.3); B.set(1.55, 2.3 + Math.cos(t * 11) * 0.12, 0.3); lift = Math.abs(Math.sin(t * 5.5)) * 0.28; }
-    return { tilt, lift };
+  // The pose for this moment: the story of the scene, or an antic when nothing happens, with a gesture on top while he talks.
+  function posed() {
+    const talks = voice !== null || talking > 0, d = gazeSide(); let now = poseAt(act, still && act !== 'squat' ? 1.2 : since), name = act;
+    const quietAct = !now.story.busy && act !== 'fly' && act !== 'shrug';
+    if (antic && (talks || !quietAct)) antic = null; if (antic) { antic.t += lastDt; const a = poseAt(antic.name, antic.t); if (a.pose) { now = a; name = antic.name; } else { antic = null; calm = 0; } }
+    const p = { ...now.pose }, key = `${name}${act === 'fly' ? '' : now.key}`; if (key !== keyNow) { keyNow = key; if (p.do && !still) happen(p.do); }
+    // Poses made for "the side with the words" and "the other side".
+    for (const [from, side, hand, palm] of [['side', d, p.hand, p.palm], ['other', -d, p.otherHand, null]]) if (p[from]) { const k = side < 0 ? 'A' : 'B', [x, y, z] = p[from]; p[k] = [side * x, y, z]; p[`h${k}`] = hand; if (palm) p[`p${k}`] = palm; if (p.swing?.[0] === from) p.swing = [k, ...p.swing.slice(1)]; }
+    if (p.lean) p.turn = (p.turn ?? 0) + d * p.lean * 1.6; if (p.toText) p.look = [d * 0.75, 0.05];
+    if (talks && !still) {
+      for (const g of plan) if (!g.done && talkTime >= g.at) { g.done = true; gesture = { name: g.name, left: 1.9 }; }
+      // Between two thoughts he changes what his hands do.
+      if ((!gesture || gesture.left <= 0) && silence < 0.05) { const list = ['both', 'one', 'beat', 'low', 'rest', 'one']; beat = (beat + 1 + Math.floor(Math.random() * 3)) % list.length; gesture = { name: list[beat], left: 1.1 + Math.random() * 1.1 }; }
+      if (gesture) { gesture.left -= lastDt; const g = gestures[gesture.name]?.(d); if (g && !now.story.busy && act !== 'shrug') { if (g.A || g.B) { delete p.swing; for (const k of ['A', 'B']) if (!g[k] && (p[k]?.[1] ?? 0) > 1.2) delete p[k]; } for (const k of ['A', 'B']) if (g[k]) for (const q of ['h', 'f', 'p']) delete p[q + k]; Object.assign(p, g); } }
+    } else gesture = null;
+    return p;
   }
+  let lastDt = 0.016, beat = 0, talkTime = 0, clock = 0, touched = 0, anticAt = 0, flew = 0, nodded = false, touching = null;
+  function happen(what) {
+    if (what === 'hop' || what === 'fright') jumpUp(what === 'hop' ? 2.6 : 3.6); if (what === 'jump') jumpUp(3.9); if (what === 'fright') { burst = 0; spring.squash.speed += 3; }
+  }
+  const jumpUp = v => { if (!air.up && !still) { air.up = true; air.v = v; spring.squash.speed += v * 0.9; } };
   const gazeSide = () => (now.x > 0 ? -1 : 1);
 
   function frame(ms) {
-    requestAnimationFrame(frame); const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; if (!w || !visible) return; t += dt; since += dt; meal += dt; const s = since;
+    requestAnimationFrame(frame); const dt = lastDt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; if (!w || !visible) return; t += dt; since += dt; meal += dt; burst += dt; const s = since;
     const go = rate => 1 - Math.exp(-dt * rate);
-    const { tilt, lift } = moves(s);
     // On computers that can't keep up, the fur gets a little thinner and the picture a little softer.
     if (++frames > 40 && !still) { slow = slow * 0.97 + (ms - lastSlow) * 0.03; if (slow > 27 && shells > 20) { shells -= 9; sharp = Math.max(1, sharp - 0.4); geometry.instanceCount = shells; geometry.attributes.shell.array.forEach((_, i, a) => { a[i] = Math.min(1, i / (shells - 1)); }); geometry.attributes.shell.needsUpdate = true; size(); frames = 0; slow = 0; } } lastSlow = ms;
     space.update(dt);
-    const before = now.x; for (const key of ['yaw', 'lids', 'furLen', ...(leap ? [] : ['x', 'y', 'size'])]) now[key] += (pose[key] - now[key]) * go(5);
-    // One long leap from scene to scene: slow start, high middle, soft landing.
-    let arc = 0; if (leap) { leap.t = Math.min(1, leap.t + dt / space.LONG); const e = ease(leap.t); for (const key of ['x', 'y', 'size']) now[key] = mix(leap.from[key], pose[key], e); arc = Math.sin(Math.PI * e) * leap.high; twirl = leap.spin * e; if (leap.t === 1) { leap = null; twirl = 0; vx.vs -= 2.4; } }
-    now.squat += (pose.squat - now.squat) * go(14); now.lit += (pose.lit - now.lit) * go(2.2); talking = Math.max(0, talking - dt); chew = Math.max(0, chew - dt);
-    const openTo = voice !== null ? voice : talking ? 0.35 + 0.35 * Math.sin(t * 19) + 0.25 * Math.sin(t * 31) : act === 'movie' || act === 'hungry' ? pose.mouth : poke > 0 ? 0.9 : 0; now.mouth += (openTo - now.mouth) * go(22); poke = Math.max(0, poke - dt);
-    const speed = clamp((now.x - before) / dt, -9, 9); hop = arc;
-    // Squash and stretch on a spring.
-    const goal = 1 + hop * 0.07 + (poke > 0.25 ? -0.16 : 0); vx.vs += ((goal - vx.squash) * 260 - vx.vs * 13) * dt; vx.squash += vx.vs * dt;
+    talking = Math.max(0, talking - dt); chew = Math.max(0, chew - dt); poke = Math.max(0, poke - dt); startled = Math.max(0, startled - dt);
+    const talks = voice !== null || talking > 0; talkTime = talks ? talkTime + dt : 0; const level = voice !== null ? voice.level : talking ? clamp(0.4 + 0.35 * Math.sin(t * 19) + 0.25 * Math.sin(t * 31)) : 0;
+    // A loud syllable after a softer moment: he nods with it.
+    if (talks && !still && level > 0.45 && loud < 0.28) spring.nod.speed += 0.9 + level * 0.8; loud += (level - loud) * go(9); silence = level > 0.12 ? 0.25 : Math.max(0, silence - dt);
+    // Nobody is doing anything: first he keeps himself busy, later he dozes off.
+    if (talks || act === 'sleep' || act === 'fly') calm = 0; else calm += dt; const idle = clock - touched; clock += dt;
+    if (!still && !antic && calm > 11 && idle > 5 && idle < 70 && now.squat < 0.1 && !air.up) { antic = { name: antics[anticAt++ % antics.length], t: 0 }; }
+    const sleepy = !still && idle > 75 && !talks && act !== 'sleep' && act !== 'fly'; dozing += ((sleepy ? 1 : 0) - dozing) * go(sleepy ? 0.5 : 9); if (dozing > 0.6) nodded = true; else if (nodded && dozing < 0.3) { nodded = false; startled = 0.9; jumpUp(2); }
+    const p = posed(), before = now.x; for (const key of ['yaw', 'lids', 'furLen', ...(leap ? [] : ['x', 'y', 'size'])]) now[key] += (pose[key] - now[key]) * go(5);
 
+    // From scene to scene: crouch, take off stretched, fly in his own way, land softly and sink in.
+    let arc = 0, flight = null, crouch = 0; flip.identity();
+    if (leap) { leap.t = Math.min(1, leap.t + dt / space.LONG); const k = leap.t, e = ease(k); for (const key of ['x', 'y', 'size']) now[key] = mix(leap.from[key], pose[key], e); arc = Math.sin(Math.PI * clamp((k - 0.1) / 0.9)) * leap.high; crouch = Math.sin(Math.PI * clamp(k / 0.17)) * 0.62; flight = flights[leap.style](clamp((k - 0.12) / 0.88), leap.dir); flip.setFromEuler(euler.set(flight.x ?? 0, flight.y ?? 0, flight.z ?? 0)); if (k > 0.1 && !leap.off) { leap.off = true; spring.squash.speed += 4.5; } if (k === 1) { leap = null; flight = null; spring.squash.speed -= 5; spring.squat.speed += 7; flip.identity(); feet.forEach((f, i) => f.put(root.x + (i ? 0.47 : -0.47), 0.16, 0)); } }
+    if (air.up) { air.v -= 15 * dt; air.y += air.v * dt; if (air.y <= 0) { air.up = false; air.y = 0; spring.squash.speed += Math.max(-4.5, air.v * 1.1); spring.squat.speed += 3.2; air.v = 0; } }
+    const lift = air.y, quick = act === 'squat' && p.quick; now.squat = Math.max(0, quick ? now.squat + (p.squat - now.squat) * go(16) : spring.squat.to(Math.max(p.squat ?? 0, crouch, pose.squat, dozing * 0.25), dt)); if (quick) spring.squat.set(now.squat); now.lit += (pose.lit - now.lit) * go(2.2);
+
+    // The face: a feeling from the story, unless something stronger happens right now.
+    const feel = faces[startled > 0 ? 'surprised' : poke > 0 ? (poke > 0.55 ? 'surprised' : 'joy') : touching ? 'bliss' : feeling && feeling.left > 0 ? feeling.name : dozing > 0.4 ? 'sleepy' : chew > 0 ? 'happy' : flight?.face ?? p.face ?? 'neutral'] ?? faces.neutral; if (feeling) feeling.left -= dt;
+    for (const k of ['odd', 'up', 'low', 'pupil', 'smile', 'open', 'wide', 'puff']) mood[k] += (feel[k] - mood[k]) * go(k === 'puff' ? 7 : 13); mood.brow += (feel.brow[0] + (talks ? level * 0.06 : 0) - mood.brow) * go(15); mood.slope += (feel.brow[1] - mood.slope) * go(13);
+    const openTo = voice !== null ? level : talking ? level : chew > 0 || p.chew ? 0.3 + 0.3 * Math.sin(t * 17) : p.open ?? feel.open; now.mouth += (openTo - now.mouth) * go(voice !== null ? 30 : 17); vowel += ((voice ? voice.wide : 0) - vowel) * go(20);
+    const speed = clamp((now.x - before) / dt, -9, 9); hop = arc;
+    spring.squash.to(1 + hop * 0.05 + (p.stretch ?? 0) + (poke > 0.5 ? -0.14 : 0), dt); const squash = clamp(spring.squash.value, 0.72, 1.3); shiver += ((p.shiver ?? 0) - shiver) * go(10);
+
+    // Small steps on his planet. His feet stay where they are until he has moved too far.
+    const sway = Math.sin(t * 1.15) * 0.035, goalX = flight ? 0 : (p.x ?? 0) * (pose.size < 0.8 ? 0.6 : 1) + sway; const stepTo = clamp(goalX - root.x, -1.15 * dt, 1.15 * dt); root.x += Math.abs(goalX - root.x) > 0.16 || root.speed > 0.3 ? stepTo : (goalX - root.x) * go(3.5); root.speed += (Math.abs(stepTo / dt) * (p.walk ? 1 : 0) - root.speed) * go(8);
+    const wide = spring.turn.to(p.turn ?? 0, dt), walking = clamp(root.speed);
     all.position.set(now.x, now.y, 0); all.scale.setScalar(now.size);
-    const legLen = LEG * (1 - now.squat * 0.66), breathe = Math.sin(t * (act === 'sleep' ? 1.3 : 2.1)) * 0.012, base = legLen + 0.86 + hop + lift;
-    body.position.set(0, base + breathe, -now.squat * 0.24); body.rotation.y = twirl; ground.position.y = 0; ground.visible = now.lit > 0.3; body.scale.set(1 + (1 - vx.squash) * 0.6, vx.squash + breathe, 1 + (1 - vx.squash) * 0.6);
+    const legLen = LEG * (1 - Math.min(1.05, now.squat) * 0.66), breathe = Math.sin(t * (act === 'sleep' || dozing > 0.5 ? 1.3 : 2.1)) * 0.014, bob = (feet[0].lift + feet[1].lift) * 0.34, base = legLen + 0.86 + hop + lift + bob;
+    body.position.set(root.x + Math.sin(t * 47) * 0.022 * shiver, base + breathe, -now.squat * 0.24); body.quaternion.copy(flip); ground.position.y = 0; ground.visible = now.lit > 0.3; body.scale.set(1 + (1 - squash) * 0.6, squash + breathe, 1 + (1 - squash) * 0.6); center.copy(body.position);
 
     // He looks at the visitor's pointer, or at whatever the scene asks for.
     ray.setFromCamera(pointer, camera); const aim = gaze ? tmp.copy(gaze) : tmp.copy(ray.ray.origin).addScaledVector(ray.ray.direction, 9.2); all.worldToLocal(aim); aim.sub(tmp2.copy(body.position));
-    const awake = act === 'sleep' ? 0 : 1, yaw = Math.atan2(aim.x, Math.max(1.6, aim.z)) * awake, pitch = Math.atan2(aim.y - 0.25, Math.hypot(aim.x, aim.z) + 1) * awake;
-    head.rotation.y += (clamp(yaw * 0.42, -0.6, 0.6) + now.yaw - head.rotation.y) * go(6); head.rotation.x += (clamp(-pitch * 0.32, -0.28, 0.25) + (awake ? now.squat * 0.1 : 0.24) - head.rotation.x) * go(6); head.rotation.z += (tilt - speed * 0.045 - head.rotation.z) * go(8);
-    blink -= dt; if (blink < 0) { blinking = 0.16; blink = 1.8 + Math.random() * 3.6; } blinking = Math.max(0, blinking - dt);
-    const shut = Math.max(now.lids, blinking > 0 ? Math.sin(blinking / 0.16 * Math.PI) : 0);
-    for (const e of eyes) { e.ball.rotation.y += (clamp(yaw - head.rotation.y, -0.62, 0.62) - e.side * 0.05 - e.ball.rotation.y) * go(16); e.ball.rotation.x += (clamp(-pitch - head.rotation.x, -0.5, 0.5) - e.ball.rotation.x) * go(16); e.lid.rotation.x = mix(-1.32, 1.42, shut); e.lid.rotation.z = e.side * -0.1; e.shine.visible = shut < 0.55; }
-    mouth.scale.set(0.9 + now.mouth * 0.25, 0.18 + now.mouth * 0.95, 1); tongue.visible = now.mouth > 0.25; hole.visible = now.mouth > 0.12; smile.visible = !hole.visible && act !== 'sleep';
+    const awake = act === 'sleep' ? 0 : 1 - dozing * 0.8, look = p.look === 'ring' ? [0, clamp(fur.scanY.value * 0.8, -0.8, 0.8)] : p.look, yaw = (look ? look[0] * 0.95 : Math.atan2(aim.x, Math.max(1.6, aim.z))) * awake, pitch = (look ? look[1] * 0.75 : Math.atan2(aim.y - 0.25, Math.hypot(aim.x, aim.z) + 1)) * awake;
+    head.rotation.y = spring.lean.to(clamp(yaw * 0.42, -0.6, 0.6) + now.yaw, dt) + wide; head.rotation.x = spring.nod.to(clamp(-pitch * 0.32, -0.28, 0.25) + (p.nod ?? 0) + now.squat * 0.1 * awake + dozing * 0.3, dt);
+    const stepTilt = (feet[1].lift - feet[0].lift) * 0.5; head.rotation.z = spring.tilt.to((p.tilt ?? Math.sin(t * 0.9) * 0.025) - speed * 0.03 - (goalX - root.x) * 0.16 + stepTilt + (touching ? 0.1 : 0), dt) + Math.sin(t * 41) * 0.03 * shiver;
+    blink -= dt; if (blink < 0) { blinking = 0.16; blink = Math.random() < 0.18 ? 0.25 : 1.8 + Math.random() * 3.6; } blinking = Math.max(0, blinking - dt);
+    const shut = Math.max(act === 'sleep' ? 1 : now.lids - 0.06, dozing > 0.02 ? dozing * 1.02 : 0, blinking > 0 ? Math.sin(blinking / 0.16 * Math.PI) : 0), eyeYaw = look ? yaw * 0.8 : yaw - head.rotation.y;
+    for (const e of eyes) {
+      e.ball.rotation.y += (clamp(eyeYaw, -0.62, 0.62) - e.side * 0.05 - e.ball.rotation.y) * go(16); e.ball.rotation.x += (clamp(look ? -pitch * 0.9 : -pitch - head.rotation.x, -0.5, 0.5) - e.ball.rotation.x) * go(16);
+      const q = mood.pupil; e.pupil.scale.set(q, Math.max(1, Math.sqrt(1 - (0.581 * q) ** 2) / 0.814), q);
+      const up = Math.max(mood.up, shut), low = mood.low * (1 - shut); e.lid.rotation.x = mix(-1.32, 1.42, up); e.lid.rotation.z = e.side * (-0.1 + clamp(mood.slope, -0.5, 0.5) * -0.35); e.low.rotation.x = Math.PI + mix(0.78, -0.2, low); e.low.visible = low > 0.03; e.shine.visible = up < 0.55;
+      // Eyebrows: small tubes that slide and tilt above the eyes.
+      const y = 0.66 + mood.brow + mood.odd * e.side - shut * 0.04, x = e.side * 0.36, rise = mood.slope * 0.17, arch = 0.055 + Math.max(0, mood.brow) * 0.15, on = (dx, dy) => { const px = x + dx, py = y + dy; return new T.Vector3(px, py, Math.sqrt(Math.max(0.05, 2.0 - px * px - py * py)) * 0.99); };
+      e.brow.set(on(-e.side * 0.17, rise), on(0, arch * 2), on(e.side * 0.17, -rise));
+    }
+    // The mouth: round for "o", wide for "ee", a line that curves when it's closed.
+    const open = now.mouth, W = mix(mood.wide, 1, talks ? 0.6 : 0) * (1 + vowel * 0.42); mouth.scale.set((0.82 + open * 0.28) * W, (0.16 + open * 0.95) * (1 - vowel * 0.16), 1); hole.morphTargetInfluences[0] += ((mood.smile > 0.8 && !talks && !poke ? 1 : 0) - hole.morphTargetInfluences[0]) * go(14); const grin = hole.morphTargetInfluences[0]; mouth.scale.y *= 1 + grin * 0.75; mouth.scale.x *= 1 + grin * 0.14; fur.holeR.value[2] = 0.2 + 0.09 * grin * open; tongue.visible = open > 0.25; hole.visible = open > 0.12; lips.mesh.visible = !hole.visible && act !== 'sleep' && !(dozing > 0.7);
+    if (lips.mesh.visible) { const wd = 0.165 * mood.wide, c = mood.smile; lips.set(tmp.set(-wd, c * 0.055, 0.035), tmp2.set(0, -c * 0.125, 0.075), want.set(wd, c * 0.055, 0.035)); }
 
     // Fur lags behind movement, and parts under the pointer.
-    vx.lag.set(-speed * 0.5, -0.42 - vx.vs * 0.12 - (lift ? Math.cos(t * 11) * 0.3 : 0), 0); vx.force.lerp(vx.lag, go(9)); fur.force.value.copy(vx.force).applyAxisAngle(tmp.set(0, 1, 0), -head.rotation.y); fur.time.value = still ? 0 : t; fur.len.value = now.furLen; fur.lit.value = now.lit;
-    head.getWorldPosition(ballHit.center); ballHit.radius = 1.28 * now.size; const touch = stroke && ray.ray.intersectSphere(ballHit, tmp);
+    const drag = [-speed * 0.42 - clamp(goalX - root.x, -1, 1) * 0.5 * walking - spring.tilt.speed * 0.16, -0.42 - clamp(spring.squash.speed, -5, 5) * 0.09 - clamp(air.v, -4, 4) * 0.13, -spring.nod.speed * 0.12]; spring.fur.forEach((f, i) => f.to(drag[i], dt)); fur.force.value.set(...spring.fur.map(f => f.value)).applyQuaternion(flat.copy(flip).invert()).applyAxisAngle(tmp.set(0, 1, 0), -head.rotation.y); fur.time.value = still ? 0 : t; fur.len.value = now.furLen * (1 + mood.puff * 1.6 + (act === 'think' ? 0.03 * Math.sin(t * 3) : 0)); fur.lit.value = now.lit;
+    head.getWorldPosition(ballHit.center); ballHit.radius = 1.28 * now.size; const touch = touching = stroke && ray.ray.intersectSphere(ballHit, tmp);
     if (touch) { head.worldToLocal(fur.stroke.value.copy(touch)); fur.strokeK.value += (2.3 - fur.strokeK.value) * go(12); } else fur.strokeK.value *= 1 - go(4);
     sky.intensity = 1.5 * now.lit; sun.intensity = 2.4 * now.lit;
 
-    // Arms start at his sides and bend with a little slack.
-    for (const a of arms) { const shoulder = tmp.set(a.side * 0.98, -0.12, 0.18).applyEuler(head.rotation).add(body.position), want = a.want.clone(); want.y += base - (LEG + 0.86); a.at.lerp(want, go(act === 'squat' ? 18 : 9)); const bend = tmp2.lerpVectors(shoulder, a.at, 0.5); bend.x += a.side * 0.34; bend.y -= 0.34; a.limb.set(shoulder.clone(), bend.clone(), a.at); a.paw.position.copy(a.at); }
-    for (const l of legs) { l.hip.set(l.side * 0.4, -0.8, 0.05).add(body.position); const kick = Math.min(1, hop * 1.4), step = Math.sin(t * 9 + (l.side > 0 ? 3.1 : 0)) * kick * 0.13; l.foot.position.set(l.side * 0.47, 0.05 + hop * 0.96 + lift * 0.9 + kick * 0.14, 0.16 + step - kick * 0.1); l.foot.rotation.set(kick * 0.5, l.side * 0.22, 0); const ankle = tmp.copy(l.foot.position); ankle.y += 0.14; ankle.z -= 0.08; l.knee.lerpVectors(l.hip, ankle, 0.5); l.knee.z += 0.1 + now.squat * 1.15; l.knee.x += l.side * (0.05 + now.squat * 0.3); l.limb.set(l.hip, l.knee, ankle); }
-    shadow.scale.setScalar(Math.max(0.2, 0.8 - (hop + lift) * 0.4)); shadow.material.opacity = Math.max(0, 0.8 - (hop + lift)) * mix(0.3, 1, now.lit); const gone = Math.min(1, hop * 1.5); ground.scale.setScalar(Math.max(0.001, 1 - gone)); // he leaves one planet and lands on the next
+    // Arms. Each hand is pulled towards its place by a spring around the shoulder, so it travels in a curve and swings out.
+    for (const a of arms) {
+      shoulder.set(a.side * 0.98, -0.12, 0.18).applyEuler(head.rotation); const k = a.key, rest = [a.side * 1.38, 0.72 + Math.sin(t * 1.7 + a.side) * 0.03, 0.35 - a.side * walking * (feet[1].lift - feet[0].lift) * 2.6], air = flight?.[k], [x, y, z] = air ?? p[k] ?? rest, sw = p.swing && !air && !still && p.swing[0].includes(k) ? Math.sin(s * p.swing[4] + (p.swing[0] === 'AB' ? a.side : 0)) : 0;
+      want.set(x + (sw && p.swing[1] * sw * (p.swing[0] === 'AB' ? 1 : a.side)), y - (LEG + 0.86) + (sw && p.swing[2] * sw), z + (sw && p.swing[3] * sw)); if (!flight) want.applyAxisAngle(tmp.set(0, 1, 0), wide * 0.8); if (lift && !p[k]) want.y += lift * 0.8;
+      want.sub(shoulder); const far = Math.max(0.2, want.length()); want.divideScalar(far); a.dir.forEach((d, i) => { d.hz = quick ? 4.5 : sw ? 4.2 : 2.7; d.to(want.getComponent(i), dt); }); want.set(...a.dir.map(d => d.value)).normalize().multiplyScalar(a.far.to(far, dt)).add(shoulder);
+      const inside = want.length(); if (inside < 1.34 && inside > 0.01) want.multiplyScalar(1.34 / inside); // never through his own fur
+      shoulder.applyQuaternion(flip).add(center); a.at.copy(want).applyQuaternion(flip).add(center);
+      // The elbow hangs a little and swings after the hand.
+      const slack = Math.max(0.12, 0.62 - a.at.distanceTo(shoulder) * 0.2); tmp.set(a.side * slack, -slack, 0.05).applyQuaternion(flip); elbow.lerpVectors(shoulder, a.at, 0.5).add(tmp); a.elbow.forEach((e, i) => e.to(elbow.getComponent(i) - center.getComponent(i), dt)); elbow.set(...a.elbow.map(e => e.value)).add(center); a.limb.set(shoulder, elbow, a.at);
+      // The hand continues the arm, unless the pose says where its fingers and palm face.
+      const g = a.hand, f = p[`f${k}`], n = p[`p${k}`]; Y.copy(a.at).sub(elbow).normalize(); if (f && !flight) { Y.set(...f).normalize(); } if (sw && Math.abs(p.swing[1]) > 0.15 && !f) Y.x += sw * 0.35 * a.side; n && !flight ? Z.set(...n) : Y.y > 0.25 ? Z.set(0, 0, 1) : Z.set(-a.side * 0.8, 0, 0.45); X.crossVectors(Y, Z); if (X.lengthSq() < 0.02) X.set(1, 0, 0); X.normalize(); Z.crossVectors(X, Y).normalize(); Y.crossVectors(Z, X).normalize(); flat.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+      g.g.quaternion.slerp(flat, go(15)); g.g.position.copy(a.at).addScaledVector(Y, 0.07);
+      const bends = hands[flight?.hands ?? p[`h${k}`]] ?? hands.relax; g.spread += (bends[4] - g.spread) * go(14); g.fingers.forEach((q, i) => { q.bend += (bends[i] + (sw && i ? Math.sin(s * 9 + i) * 0.08 : 0) - q.bend) * go(16); if (i) { q.a.rotation.set(q.bend, 0, -q.out * g.spread); q.b.rotation.x = q.bend * 0.95; } else { q.a.rotation.set(Math.max(0, q.bend) * 0.5, 0, q.a.userData.z * (1 - Math.max(0, q.bend) * 0.5)); q.b.rotation.set(Math.max(0, q.bend) * 0.5, 0, -q.a.userData.z * q.bend * 0.5); } });
+    }
+    const up = hop > 0.03 || lift > 0.02;
+    legs.forEach((l, i) => {
+      const f = feet[i], other = feet[1 - i], c = Math.cos(wide * 0.9), n = Math.sin(wide * 0.9), hx = l.side * 0.47; if (up) f.put(root.x + hx * c, 0.16 - hx * n, wide * 0.9); else f.update(root.x + hx * c, 0.16 - hx * n, wide * 0.9, dt, other, clamp(goalX - root.x, -0.12, 0.12));
+      l.hip.set(l.side * 0.4, -0.8, 0.05).applyQuaternion(flip).add(center);
+      if (flight && hop > 0.03) { const k = Math.min(1, hop * 1.5), u = flight.tuck, kick = Math.sin(t * 9 + (i ? 3.1 : 0)) * 0.1; tmp.set(l.side * (0.47 + (flight.spread ?? 0)), -1.52 + u * 0.55, 0.12 + u * 0.5 + kick - (flight.trail ?? 0) * 0.3).applyQuaternion(flip).add(center); tmp2.set(f.x, 0.05 + hop * 0.96, f.z); l.foot.position.lerpVectors(tmp2, tmp, k); euler.set(0.5 * k, l.side * 0.22, 0); l.foot.quaternion.setFromEuler(euler).premultiply(flip); }
+      else { const dangle = Math.min(1, lift * 2.2); l.foot.position.set(f.x, 0.05 + f.lift + lift * 0.94, f.z - dangle * 0.05); l.foot.rotation.set(dangle * 0.5 + (f.moving ? Math.sin((f.t - 0.3) * 4) * -0.35 : 0), l.side * 0.22 + f.turn, 0); }
+      const ankle = tmp.copy(l.foot.position); ankle.y += 0.14; ankle.z -= 0.08; l.knee.lerpVectors(l.hip, ankle, 0.5); tmp2.set(l.side * (0.05 + now.squat * 0.3), 0, 0.1 + now.squat * 1.15 + f.lift * 1.5).applyQuaternion(flip); l.knee.add(tmp2); l.limb.set(l.hip, l.knee, ankle);
+    });
+    shadow.position.x = root.x; shadow.scale.setScalar(Math.max(0.2, 0.8 - (hop + lift) * 0.4)); shadow.material.opacity = Math.max(0, 0.8 - (hop + lift)) * mix(0.3, 1, now.lit); const gone = Math.min(1, hop * 1.5); ground.scale.setScalar(Math.max(0.001, 1 - gone)); // he leaves one planet and lands on the next
 
     // Props grow in and out.
     for (const g of Object.values(props)) { g.userData.on += ((g.userData.want ? 1 : 0) - g.userData.on) * go(7); g.visible = g.userData.on > 0.01; g.scale.setScalar(g === beadG ? 1 : Math.max(0.001, g.userData.on)); }
-    const scanning = props.scanner.userData.on; if (props.scanner.visible) { const v = Math.sin(s * 1.15) * 0.86; props.scanner.position.set(0, body.position.y + v, 0); fur.scanY.value = v; } fur.scan.value = scanning; inside.visible = scanning > 0.02;
+    const scanning = props.scanner.userData.on; if (props.scanner.visible) { const v = Math.sin(s * 1.15) * 0.86; props.scanner.position.set(root.x, body.position.y + v, 0); fur.scanY.value = v; } fur.scan.value = scanning; inside.visible = scanning > 0.02;
     fur.flicker.value = act === 'movie' && !still ? 0.94 + 0.05 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 17) : 1;
-    if (props.popcorn.visible) { props.popcorn.position.set(-0.05, arms[0].at.y + 0.05, 1.62); props.popcorn.rotation.x = 0.16; props.popcorn.userData.bits.forEach((m, i) => { const j = (t * 0.7 + i * 0.37) % 3; m.position.y = m.userData.y + (j < 0.5 && i % 4 === 0 ? Math.sin(j * 2 * Math.PI) * 0.5 : 0); }); }
-    if (props.letter.visible) { props.letter.position.set(0, arms[0].at.y + 0.12, 1.7); props.letter.rotation.set(-0.08, 0, Math.sin(t * 1.7) * 0.03); }
+    if (props.popcorn.visible) { props.popcorn.position.set(arms[0].at.x + 0.42, arms[0].at.y + 0.05, 1.68); props.popcorn.rotation.x = 0.16; props.popcorn.userData.bits.forEach((m, i) => { const j = (t * 0.7 + i * 0.37) % 3; m.position.y = m.userData.y + (j < 0.5 && i % 4 === 0 ? Math.sin(j * 2 * Math.PI) * 0.5 : 0); if (i % 2 === 0) { const b = Math.min(burst, 2.2), a = i * 2.4; if (burst < 2.2) { m.position.set(m.userData.x + Math.cos(a) * b * 1.1, m.userData.y + (3.4 + (i % 5) * 0.5) * b - 4.6 * b * b, m.userData.z + Math.sin(a) * b * 0.8 + b * 0.4); m.rotation.x = b * 7; } else { m.position.x = m.userData.x; m.position.z = m.userData.z; } m.visible = burst > 4 || m.position.y > -2.2; } }); }
+    if (props.letter.visible) { props.letter.position.set((arms[0].at.x + arms[1].at.x) / 2, (arms[0].at.y + arms[1].at.y) / 2 + 0.1, (arms[0].at.z + arms[1].at.z) / 2 + 0.05); props.letter.rotation.set(-0.08, 0, Math.sin(t * 1.7) * 0.03); }
     if (props.paper.visible) { const q = smooth(meal / 1.3), m = tmp.copy(mouth.position).applyEuler(head.rotation).add(body.position); props.paper.position.set(mix(paperFrom.x, m.x, q), mix(paperFrom.y, m.y, q) + Math.sin(q * Math.PI) * 0.7, mix(1.4, m.z + 0.1, q)); props.paper.rotation.set(q * 0.7, q * 2.6, q * 1.3); props.paper.scale.setScalar(Math.max(0.001, 1.25 * (1 - smooth((q - 0.72) / 0.28)))); if (q >= 1) props.paper.userData.want = false; }
     if (beadG.visible) {
       const on = beadG.userData.on, line = threads.geometry.attributes.position; let n = 0;
@@ -202,15 +263,18 @@ export function createFuzzy(canvas, { still = false } = {}) {
   const api = {
     // Moves him: x and y are places in the scene, in units where he is about 2 wide.
     go(o) { Object.assign(pose, o); },
-    // Leaps to a new place. Crossing to the other side adds a full turn.
-    leap(o) { Object.assign(pose, o); if (still) { Object.assign(now, o); return; } const far = Math.abs(pose.x - now.x); leap = { t: 0, from: { x: now.x, y: now.y, size: now.size }, high: 0.75 + Math.min(0.75, far * 0.14), spin: far > 1.5 ? Math.sign(pose.x - now.x) * Math.PI * 2 : 0 }; },
+    // Flies to a new place, in a different way each time.
+    leap(o) { Object.assign(pose, o); if (still) { Object.assign(now, o); return; } const far = Math.abs(pose.x - now.x); antic = null; const names = Object.keys(flights); leap = { t: 0, from: { x: now.x, y: now.y, size: now.size }, high: 0.85 + Math.min(0.75, far * 0.14), style: o.style ?? names[flew++ % names.length], dir: Math.sign(pose.x - now.x) || 1 }; },
     world(colors, network, side, direction, planet, fast) { space.go(colors, network, side, direction, fast); rock.color.set(planet); dark.color.set(planet).multiplyScalar(0.55); }, excite: () => space.excite(), dim: v => space.dim(v), aim: (x, y) => space.point(x / w * 2 - 1, 1 - y / h * 2), jump(o) { Object.assign(pose, o); Object.assign(now, o); },
-    act(name) { act = name; since = 0; if (name === 'think') space.excite(); }, get doing() { return act; }, get rep() { return act === 'squat' ? Math.floor((since + 0.35) / 2.6) : 0; }, get bend() { return now.squat; },
+    act(name) { act = name; since = 0; calm = 0; antic = null; touched = clock; if (name === 'think') space.excite(); }, get doing() { return act; }, get rep() { return act === 'squat' ? exercise(since).count : 0; }, get bend() { return now.squat; },
     use(...names) { for (const [n, g] of Object.entries(props)) g.userData.want = names.includes(n); },
-    look(v) { gaze = v ? new T.Vector3(...v) : null; }, talk(sec) { talking = sec; }, mouth(level) { voice = level; },
-    point(x, y, on) { space.point(x / w * 2 - 1, 1 - y / h * 2); pointer.set(x / w * 2 - 1, 1 - y / h * 2); stroke = on; },
+    look(v) { gaze = v ? new T.Vector3(...v) : null; }, talk(sec) { talking = sec; }, mouth(sound) { voice = sound; },
+    // Tells him what he's about to say, so that his hands can join in at the right words.
+    speak(text, seconds) { talkTime = 0; gesture = null; plan = gesturesFor(text).map(g => ({ name: g.name, at: Math.max(0, g.at * seconds * 0.94 - 0.3) })); },
+    feel(name, seconds = 2.5) { feeling = { name, left: seconds }; }, antic(name) { antic = { name, t: 0 }; }, wait(seconds) { touched -= seconds; },
+    point(x, y, on) { touched = clock; space.point(x / w * 2 - 1, 1 - y / h * 2); pointer.set(x / w * 2 - 1, 1 - y / h * 2); stroke = on; },
     over(x, y) { pointer.set(x / w * 2 - 1, 1 - y / h * 2); ray.setFromCamera(pointer, camera); ballHit.radius = 1.28 * now.size; return ray.ray.intersectsSphere(ballHit); },
-    poke() { poke = 0.45; vx.vs -= 5; }, feed(from) { paperFrom.set(...from); props.paper.userData.want = true; props.paper.userData.on = 1; meal = 0; chew = 3.4; },
+    poke() { touched = clock; antic = null; poke = 0.9; spring.squash.speed -= 6; spring.tilt.speed += (Math.random() < 0.5 ? -1 : 1) * 1.6; setTimeout(() => jumpUp(2.2), 90); }, feed(from) { paperFrom.set(...from); props.paper.userData.want = true; props.paper.userData.on = 1; meal = 0; chew = 3.4; },
     colors(rim, lampX = -0.6) { fur.rim.value.set(rim); fur.lampX.value = lampX; }, beads: setBeads, hit(ids) { hits = new Set(ids); },
     show(v) { visible = v; }, onFrame(f) { onFrame = f; },
     // The corners of his face, wherever he turns.

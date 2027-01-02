@@ -14,6 +14,7 @@ Fuzzy is a furry AI agent who acts out my projects in nine scenes, answers quest
 | Feature | How it works |
 | --- | --- |
 | Fuzzy | Drawn in code with Three.js, no model files. 38 see-through layers make the fur, which bends with movement and touch |
+| Movement | No recorded animation. Each scene is a list of key poses, and springs carry him between them, which gives him weight. His feet stay planted until he has to take a step. While he talks, his mouth shapes follow the sound and his hands join in at fitting words. Left alone, he strolls, scratches his head, watches a star and dozes off |
 | Space | A nebula shader, 1500 stars and a neural network of 110 neurons. Signals travel along it, and neurons light up near the pointer or hand |
 | Scenes | A flight through the network takes you to the next one. One step at a time by wheel, keys, swipe, menu, hand or tour. "Read as text" shows everything as one page, which is also the PDF |
 | AI agent | Answers from 25 facts and shows which ones he used (below) |
@@ -85,7 +86,8 @@ Open http://localhost:8000. Run the tests with `npm test` (Node 22, nothing to i
 | `scenes.js` | Order, colors, actions and lines of the scenes |
 | `voice.js`, `lines.js`, `voice/` | His voice, the list of lines to record, and the recordings |
 | `guide.js` | Understands "guide me" and similar requests |
-| `fuzzy.js` | Fuzzy: fur, face, limbs, props and movement |
+| `fuzzy.js` | Fuzzy's body: fur, face, hands, limbs and props |
+| `motion.js`, `math.js` | How he moves: springs, feelings, the story he plays in each scene, gestures, flights and steps |
 | `space.js` | Nebula, stars, neural network and the flight between scenes |
 | `app.js` | The page |
 | `agent.js`, `worker.js` | Agent logic, and the models it runs |

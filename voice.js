@@ -1,7 +1,7 @@
 // Fuzzy's voice. His lines are recorded (see tools/record.py). Text without a recording, such as an
 // answer the model wrote, is read by a voice on the visitor's device. If there is none, he stays silent.
 export function createVoice({ on, onLevel, estimate = s => s.length / 15 }) {
-  let ctx, meter, data, out, playing = [], run = 0, finish = null, raf = 0;
+  let ctx, meter, data, tones, out, playing = [], run = 0, finish = null, raf = 0;
   const lists = {}, clips = new Map(), synth = globalThis.speechSynthesis; synth?.getVoices();
   const list = lang => lists[lang] ??= fetch(`voice/${lang}.json`).then(r => (r.ok ? r.json() : {})).catch(() => { delete lists[lang]; return {}; });
   const clip = url => { if (!clips.has(url)) clips.set(url, fetch(url).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(e => { clips.delete(url); throw e; })); return clips.get(url); };
@@ -9,12 +9,16 @@ export function createVoice({ on, onLevel, estimate = s => s.length / 15 }) {
 
   // Browsers allow sound only after a click, tap or key.
   function unlock() {
-    if (!ctx) { const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!Audio) return; ctx = new Audio(); meter = ctx.createAnalyser(); meter.fftSize = 512; data = new Float32Array(512); out = ctx.createGain(); out.connect(meter); meter.connect(ctx.destination); }
+    if (!ctx) { const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!Audio) return; ctx = new Audio(); meter = ctx.createAnalyser(); meter.fftSize = 512; data = new Float32Array(512); tones = new Uint8Array(256); meter.smoothingTimeConstant = 0.35; out = ctx.createGain(); out.connect(meter); meter.connect(ctx.destination); }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   }
   function stop() { run++; cancelAnimationFrame(raf); onLevel(null); for (const s of playing) { try { s.stop(); } catch { /* not started */ } } playing = []; synth?.cancel(); finish?.(); finish = null; }
-  // His mouth follows the loudness of what is playing.
-  function watch() { meter.getFloatTimeDomainData(data); let sum = 0; for (const v of data) sum += v * v; onLevel(Math.min(1, Math.sqrt(sum / data.length) * 6.5)); raf = requestAnimationFrame(watch); }
+  // His mouth follows what is playing: how loud it is, and whether it's a dark, round "o" (-1) or a bright, wide "ee" (1).
+  function watch() {
+    meter.getFloatTimeDomainData(data); meter.getByteFrequencyData(tones); let sum = 0, low = 1, high = 0; for (const v of data) sum += v * v;
+    const hz = ctx.sampleRate / meter.fftSize; tones.forEach((v, i) => { const f = i * hz; if (f > 250 && f < 1300) low += v; else if (f > 2000 && f < 4200) high += v; });
+    onLevel({ level: Math.min(1, Math.sqrt(sum / data.length) * 6.5), wide: Math.max(-1, Math.min(1, (high / low - 0.75) * 1.6)) }); raf = requestAnimationFrame(watch);
+  }
 
   function byDevice(text, lang) {
     // Some browser voices send the text to a server. Only local ones are used.

@@ -49,7 +49,7 @@ async function say(lines, { sources = [], wide = false, stays = false, silent = 
   const mine = ++talk, box = $('bubble'), p = box.firstElementChild; clearTimeout(quiet); voice.stop(); fuzzy?.talk(0); $('sources').replaceChildren(); if (!silent) lastSaid = lines;
   for (const [n, line] of lines.entries()) {
     const words = line.text ?? line, heard = silent ? null : await voice.say(line.speak ?? [words], lang); if (mine !== talk) return false;
-    const seconds = heard?.seconds ?? words.length * 0.017, from = performance.now(); box.classList.toggle('wide', wide); box.classList.add('on'); if (!heard || heard.byDevice) fuzzy?.talk(heard ? seconds : Math.min(6, words.length * 0.03));
+    const seconds = heard?.seconds ?? words.length * 0.017, from = performance.now(); box.classList.toggle('wide', wide); box.classList.add('on'); fuzzy?.speak(words, seconds); if (!heard || heard.byDevice) fuzzy?.talk(heard ? seconds : Math.min(6, words.length * 0.03));
     for (let i = 0; i < words.length;) { i = still ? words.length : Math.ceil(Math.min(1, (performance.now() - from) / 1000 / (seconds * 0.92)) * words.length); p.textContent = words.slice(0, i); await pause(34); if (mine !== talk) return false; }
     const more = n < lines.length - 1; if (!more) $('sources').append(...sources.map(([name, go]) => { const b = el('button', name); b.onclick = go; return b; }));
     await (heard?.done ?? pause(silent ? 0 : 1500 + words.length * 32)); if (mine !== talk) return false; fuzzy?.talk(0); if (heard && more) await pause(220); if (mine !== talk) return false;
@@ -168,7 +168,7 @@ async function answer(question, was) {
   reply = missing ? missingAnswer(missing, hits, lang) : !hits.length ? (de ? NO_ANSWER_DE : NO_ANSWER) : reply ?? quote(hits, lang);
   const links = new Map(); const want = call?.name === 'open_project' ? sceneOf[call.value] : call?.name === 'show_contact' ? 'contact' : null; if (want && want !== 'agent') links.set(want, navOf(scenes.find(s => s.id === want)));
   for (const h of hits) { const id = sceneOf[h.fact.at] ?? 'about'; if (id !== 'agent' && !links.has(id)) links.set(id, de ? factTitlesDe[h.fact.id] : h.fact.title); }
-  fuzzy?.act(hits.length && !missing ? 'point' : 'think'); fuzzy?.hit(missing ? [] : hits.map(h => h.fact.id));
+  fuzzy?.act(hits.length && !missing ? 'point' : 'shrug'); fuzzy?.hit(missing ? [] : hits.map(h => h.fact.id));
   return say([{ text: note ? `${reply} ${note}` : reply, speak }], { wide: true, stays: true, sources: [...resumeButton(was), ...[...links].slice(0, 3).map(([id, name]) => [name, () => go(id)])] });
 }
 $('prompt').onsubmit = e => { e.preventDefault(); ask($('ask').value); $('ask').value = ''; };
